@@ -2531,22 +2531,24 @@
         let signalLevel = '보유유지';
         let signalReason = '보유 조건 유지 중';
 
+        let isSellMatch = false;
+        if (metric && activeSlot.sellRules && activeSlot.sellRules.length > 0) {
+          const prevItem = prevRowMap.get(rawTicker) || null;
+          isSellMatch = activeSlot.sellRules.some(g => checkGroupMatch(g, metric, prevItem, { avgPrice: buyPrice, buyPrice: buyPrice }));
+        }
+
         if (stopLossAbs && stopLossAbs > 0 && returnRate <= -stopLossAbs) {
           signalLevel = '손절매도';
           signalReason = `손절선 (-${stopLossAbs}%) 도달 (수익률: ${returnRate.toFixed(2)}%)`;
         } else if (takeProfitAbs && takeProfitAbs > 0 && returnRate >= takeProfitAbs) {
           signalLevel = '익절매도';
           signalReason = `익절선 (+${takeProfitAbs}%) 도달 (수익률: +${returnRate.toFixed(2)}%)`;
+        } else if (isSellMatch) {
+          signalLevel = '전략매도';
+          signalReason = `[${activeSlot.name}] 매도 청산 조건 충족 (RSI: ${metric.RSI || metric.rsi})`;
         } else if (scaleInDropAbs && scaleInDropAbs > 0 && returnRate <= -scaleInDropAbs) {
           signalLevel = '물타기매수';
           signalReason = `물타기 기준 (-${scaleInDropAbs}%) 도달 (수익률: ${returnRate.toFixed(2)}% | 익일 시가 ${scaleInMult}배 추가매수)`;
-        } else if (metric && activeSlot.sellRules && activeSlot.sellRules.length > 0) {
-          const prevItem = prevRowMap.get(rawTicker) || null;
-          const isSellMatch = activeSlot.sellRules.some(g => checkGroupMatch(g, metric, prevItem, { avgPrice: buyPrice, buyPrice: buyPrice }));
-          if (isSellMatch) {
-            signalLevel = '전략매도';
-            signalReason = `[${activeSlot.name}] 매도 청산 조건 충족 (RSI: ${metric.RSI || metric.rsi})`;
-          }
         }
 
         let scaleInAiScore = null;

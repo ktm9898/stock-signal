@@ -749,12 +749,12 @@ def evaluate_sell_signal(df, buy_price, active_slot=None):
     elif is_take_profit:
         level = "익절매도"
         details.append(f"익절선(+{take_profit_pct}%) 도달 (현재 수익률: +{return_rate:.2f}%)")
-    elif is_scale_in:
-        level = "물타기매수"
-        details.append(f"물타기 기준(-{scale_in_drop_pct}%) 도달 (현재 수익률: {return_rate:.2f}% | 익일 시가 {scale_in_mult}배 추가매수)")
     elif is_strategy_sell:
         level = "전략매도"
         details.append(f"전략 매도 청산 조건 충족 (RSI: {curr_rsi:.1f})")
+    elif is_scale_in:
+        level = "물타기매수"
+        details.append(f"물타기 기준(-{scale_in_drop_pct}%) 도달 (현재 수익률: {return_rate:.2f}% | 익일 시가 {scale_in_mult}배 추가매수)")
     else:
         level = "관망"
         details.append(f"정상 관망 (추세 유지 중 | ADX: {curr_adx:.1f})")
