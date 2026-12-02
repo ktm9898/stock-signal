@@ -11,7 +11,9 @@ Hierarchy:
 import os
 import re
 import json
+import time
 import logging
+import threading
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -26,6 +28,7 @@ HEADERS = {
 
 # Cache for KRX daily market snapshots {YYYYMMDD: {ticker: {시가, 고가, 저가, 종가, 거래량}}}
 _KRX_SNAPSHOT_CACHE = {}
+_KRX_CACHE_LOCK = threading.Lock()
 
 def fetch_krx_daily_snapshot(date_str):
     """
@@ -34,8 +37,9 @@ def fetch_krx_daily_snapshot(date_str):
     Returns None if KRX credentials are missing or request fails.
     """
     clean_date = date_str.replace("-", "").strip()
-    if clean_date in _KRX_SNAPSHOT_CACHE:
-        return _KRX_SNAPSHOT_CACHE[clean_date]
+    with _KRX_CACHE_LOCK:
+        if clean_date in _KRX_SNAPSHOT_CACHE:
+            return _KRX_SNAPSHOT_CACHE[clean_date]
 
     # Check if KRX credentials exist
     krx_id = os.environ.get("KRX_ID")
@@ -46,29 +50,68 @@ def fetch_krx_daily_snapshot(date_str):
 
     try:
         from pykrx import stock
-        # Fetch both KOSPI and KOSDAQ
+        # Fetch both KOSPI and KOSDAQ (plus ETFs if available)
         result = {}
         for mkt in ["KOSPI", "KOSDAQ"]:
             df = stock.get_market_ohlcv_by_ticker(clean_date, market=mkt)
             if df is not None and not df.empty and "종가" in df.columns:
                 for t, row in df.iterrows():
                     code = str(t).zfill(6)
-                    result[code] = {
-                        "시가": float(row.get("시가", 0)),
-                        "고가": float(row.get("고가", 0)),
-                        "저가": float(row.get("저가", 0)),
-                        "종가": float(row.get("종가", 0)),
-                        "거래량": float(row.get("거래량", 0))
-                    }
+                    close_val = float(row.get("종가", 0))
+                    if close_val > 0:
+                        result[code] = {
+                            "시가": float(row.get("시가", 0)),
+                            "고가": float(row.get("고가", 0)),
+                            "저가": float(row.get("저가", 0)),
+                            "종가": close_val,
+                            "거래량": float(row.get("거래량", 0))
+                        }
         if result:
-            _KRX_SNAPSHOT_CACHE[clean_date] = result
+            with _KRX_CACHE_LOCK:
+                _KRX_SNAPSHOT_CACHE[clean_date] = result
             return result
     except Exception as e:
         logger.warning(f"KRX snapshot fetch failed for {clean_date}: {e}")
 
     return None
 
-def fetch_naver_minute_regular_ohlcv(ticker, target_dates=None, candle_count=3000):
+def fetch_krx_ticker_regular_ohlcv(ticker, start_date, end_date):
+    """
+    Fetch official KRX regular-market adjusted OHLCV for a single ticker across a date range.
+    Used for clean backfill of newly added index constituents (2026-09-14 ~ present)
+    where Naver minute candles cannot reach older dates.
+    Returns dict of {YYYY-MM-DD: {'시가', '고가', '저가', '종가', '거래량'}}.
+    """
+    krx_id = os.environ.get("KRX_ID")
+    krx_pw = os.environ.get("KRX_PW")
+    if not krx_id or not krx_pw:
+        return {}
+
+    clean_ticker = str(ticker).zfill(6)
+    s_ymd = str(start_date).replace("-", "").strip()[:8]
+    e_ymd = str(end_date).replace("-", "").strip()[:8]
+    results = {}
+    try:
+        from pykrx import stock
+        df = stock.get_market_ohlcv_by_date(s_ymd, e_ymd, clean_ticker)
+        if df is not None and not df.empty and "종가" in df.columns:
+            for idx, row in df.iterrows():
+                close_val = float(row.get("종가", 0))
+                if close_val <= 0:
+                    continue
+                fmt_date = idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx)[:10]
+                results[fmt_date] = {
+                    "시가": float(row.get("시가", 0)),
+                    "고가": float(row.get("고가", 0)),
+                    "저가": float(row.get("저가", 0)),
+                    "종가": close_val,
+                    "거래량": float(row.get("거래량", 0))
+                }
+    except Exception as e:
+        logger.warning(f"KRX ticker OHLCV fetch failed for {clean_ticker} ({s_ymd}~{e_ymd}): {e}")
+    return results
+
+def fetch_naver_minute_regular_ohlcv(ticker, target_dates=None, candle_count=3000, max_retries=3):
     """
     2nd Priority Fallback: Fetch Naver FChart minute candles (timeframe=minute)
     and aggregate strictly between 09:00:00 and 15:35:00.
@@ -82,15 +125,18 @@ def fetch_naver_minute_regular_ohlcv(ticker, target_dates=None, candle_count=300
     
     req = urllib.request.Request(url, headers=HEADERS)
     xml_text = None
-    for attempt in range(2):
+    for attempt in range(max_retries):
         try:
-            with urllib.request.urlopen(req, timeout=9) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:
                 xml_text = resp.read().decode("euc-kr", errors="ignore")
-                break
+                if xml_text and "<item" in xml_text:
+                    break
         except Exception as e:
-            if attempt == 1:
-                logger.warning(f"Naver minute fetch failed for {clean_ticker}: {e}")
+            if attempt == max_retries - 1:
+                logger.warning(f"Naver minute fetch failed for {clean_ticker} after {max_retries} attempts: {e}")
                 return {}
+        if attempt < max_retries - 1:
+            time.sleep(1.0 * (attempt + 1))
     if not xml_text:
         return {}
 

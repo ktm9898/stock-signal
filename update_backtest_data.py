@@ -1,7 +1,10 @@
 """
 Historical Backtest Dataset Incremental Updater
 Updates data/history_2026_current.json with 100% indicator continuity.
-Preserves all historical candles without truncating, appending new daily trading candles.
+- Automatically tracks live KOSPI 200 & KOSDAQ 150 constituent rebalances (additions/removals).
+- Backfills 2016~2025 historical chunks automatically for newly added constituents.
+- Strictly enforces verified regular-market OHLCV (Naver minute 09:00~15:35 -> KRX official)
+  for all dates >= 2026-09-14. Never silently falls back to after-market-contaminated daily candles.
 """
 
 import os
@@ -19,21 +22,45 @@ from data_loader import (
     get_kosdaq150_tickers,
     fetch_stock_ohlcv
 )
+from regular_market_data import (
+    fetch_naver_minute_regular_ohlcv,
+    fetch_krx_daily_snapshot,
+    fetch_krx_ticker_regular_ohlcv
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
+CHUNK_2016_2020_PATH = os.path.join(DATA_DIR, "history_2016_2020.json")
+CHUNK_2021_2025_PATH = os.path.join(DATA_DIR, "history_2021_2025.json")
 CHUNK_2026_CURR_PATH = os.path.join(DATA_DIR, "history_2026_current.json")
 STOCKS_350_PATH = os.path.join(DATA_DIR, "stocks_350.json")
+FAILURE_REPORT_PATH = os.path.join(BASE_DIR, "regular_market_failures.json")
 
+REGULAR_MARKET_CUTOFF = "2026-09-14"
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 
-from regular_market_data import get_clean_regular_ohlcv
 
-def fetch_candles_and_indicators(ticker_or_symbol, candle_count=300):
+def _atomic_save_json(path, payload):
+    temp_path = path + ".tmp"
+    with open(temp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
+    if os.path.exists(path):
+        os.remove(path)
+    os.rename(temp_path, path)
+
+
+def fetch_candles_and_indicators(ticker_or_symbol, sym_last_date="2026-01-01", candle_count=300):
+    """
+    Fetch daily candles and strictly enforce verified regular-market OHLCV for any new date >= 2026-09-14.
+    Returns (df_verified, failures_list).
+    If a new date >= 2026-09-14 cannot be verified via Naver minute OR KRX official regular data,
+    we stop before that date (never saving raw after-market-contaminated daily candles) and record a failure.
+    """
     clean_sym = str(ticker_or_symbol).zfill(6) if str(ticker_or_symbol).isdigit() else str(ticker_or_symbol)
     url = f"https://fchart.stock.naver.com/sise.nhn?symbol={clean_sym}&timeframe=day&count={candle_count}&requestType=0"
+    failures = []
     try:
-        res = requests.get(url, headers=HEADERS, timeout=8)
+        res = requests.get(url, headers=HEADERS, timeout=10)
         xml_text = res.content.decode('euc-kr', errors='ignore')
         root = ET.fromstring(xml_text)
         items = root.findall('.//item')
@@ -54,29 +81,80 @@ def fetch_candles_and_indicators(ticker_or_symbol, candle_count=300):
                         "거래량": float(vol)
                     })
         if len(rows) < 1:
-            return None
+            return None, [{"ticker": clean_sym, "date": "N/A", "reason": "네이버 일봉 기본 응답 없음"}]
 
-        # Ensure all newly added candles of the week (Mon~Fri) are pure regular market OHLCV
-        if clean_sym.isdigit() and len(rows) > 0:
-            from regular_market_data import fetch_naver_minute_regular_ohlcv
-            # Fetch past 5 trading days' regular market OHLCV in a single 0.05s call
+        # Identify new candidate dates that strictly require regular-market verification
+        new_regular_dates = [
+            r["Date"] for r in rows
+            if clean_sym.isdigit() and r["Date"] > sym_last_date and r["Date"] >= REGULAR_MARKET_CUTOFF
+        ]
+
+        verified_regular_map = {}
+        if new_regular_dates:
+            # 1st Priority: Naver minute regular-market aggregation (09:00~15:35, with retries)
             clean_week_candles = fetch_naver_minute_regular_ohlcv(clean_sym, candle_count=3000)
             if clean_week_candles:
-                for r in rows:
-                    r_date = r["Date"]
-                    if r_date >= "2026-09-14" and r_date in clean_week_candles:
-                        c_data = clean_week_candles[r_date]
+                for d in new_regular_dates:
+                    if d in clean_week_candles and clean_week_candles[d].get("종가", 0) > 0:
+                        verified_regular_map[d] = clean_week_candles[d]
+
+            # 2nd Priority: Official KRX regular-market OHLCV for dates not covered by minute candles
+            # (e.g., 2~3 month backfill for newly added constituents, or temporary Naver minute outage)
+            missing_dates = [d for d in new_regular_dates if d not in verified_regular_map]
+            if missing_dates:
+                if len(missing_dates) > 1:
+                    krx_range = fetch_krx_ticker_regular_ohlcv(clean_sym, min(missing_dates), max(missing_dates))
+                    for d in missing_dates:
+                        if d in krx_range and krx_range[d].get("종가", 0) > 0:
+                            verified_regular_map[d] = krx_range[d]
+
+                # Check remaining missing dates via cached KRX daily snapshot (1 call per date for all tickers)
+                still_missing = [d for d in missing_dates if d not in verified_regular_map]
+                for d in still_missing:
+                    snap = fetch_krx_daily_snapshot(d)
+                    if snap and clean_sym in snap and snap[clean_sym].get("종가", 0) > 0:
+                        verified_regular_map[d] = snap[clean_sym]
+                    else:
+                        krx_single = fetch_krx_ticker_regular_ohlcv(clean_sym, d, d)
+                        if d in krx_single and krx_single[d].get("종가", 0) > 0:
+                            verified_regular_map[d] = krx_single[d]
+
+        # Build verified row list; stop at the first unverified new date >= REGULAR_MARKET_CUTOFF
+        # so we never save raw daily candles or leave silent date gaps.
+        verified_rows = []
+        blocked_from_here = False
+        for r in rows:
+            r_date = r["Date"]
+            if r_date > sym_last_date:
+                if blocked_from_here:
+                    continue
+                if clean_sym.isdigit() and r_date >= REGULAR_MARKET_CUTOFF:
+                    if r_date in verified_regular_map:
+                        c_data = verified_regular_map[r_date]
                         r["시가"] = c_data["시가"]
                         r["고가"] = c_data["고가"]
                         r["저가"] = c_data["저가"]
                         r["종가"] = c_data["종가"]
                         r["거래량"] = c_data["거래량"]
+                    else:
+                        failures.append({
+                            "ticker": clean_sym,
+                            "date": r_date,
+                            "reason": "정규장 데이터 미확보 (네이버 분봉·KRX 공식 일봉 모두 실패, 일봉 대체 차단)"
+                        })
+                        blocked_from_here = True
+                        continue
+            verified_rows.append(r)
 
-        df = pd.DataFrame(rows)
+        if len(verified_rows) < 1:
+            return None, failures
+
+        df = pd.DataFrame(verified_rows)
         df = calculate_full_indicators(df)
-        return df
-    except Exception:
-        return None
+        return df, failures
+    except Exception as e:
+        return None, [{"ticker": clean_sym, "date": "N/A", "reason": f"수집 예외: {e}"}]
+
 
 def convert_df_to_array_rows(df):
     array_rows = []
@@ -120,23 +198,173 @@ def convert_df_to_array_rows(df):
         ])
     return array_rows
 
+
+def backfill_historical_chunks_for_new_stocks(all_target_stocks):
+    """
+    When new constituents enter KOSPI 200 / KOSDAQ 150, automatically backfill their
+    2016~2020 and 2021~2025 history chunks so 5Y/10Y backtests and 300-candle indicator
+    lookback remain 100% continuous. Does nothing on normal days (zero overhead).
+    """
+    if not os.path.exists(CHUNK_2021_2025_PATH):
+        return
+
+    with open(CHUNK_2021_2025_PATH, "r", encoding="utf-8") as f:
+        chunk_21_25 = json.load(f)
+    data_21_25 = chunk_21_25.get("preloaded_data", {})
+
+    active_tickers = [s["ticker"] for s in all_target_stocks]
+    missing_tickers = [t for t in active_tickers if t not in data_21_25 or len(data_21_25.get(t, [])) == 0]
+    if not missing_tickers:
+        return
+
+    print(f"[REBALANCE] Backfilling 2016~2025 historical chunks for {len(missing_tickers)} newly added stock(s): {', '.join(missing_tickers)}")
+
+    chunk_16_20 = None
+    data_16_20 = {}
+    if os.path.exists(CHUNK_2016_2020_PATH):
+        with open(CHUNK_2016_2020_PATH, "r", encoding="utf-8") as f:
+            chunk_16_20 = json.load(f)
+        data_16_20 = chunk_16_20.get("preloaded_data", {})
+
+    def fetch_hist(sym):
+        df = fetch_stock_ohlcv(sym, candle_count=2700)
+        if df is None or len(df) == 0:
+            return sym, [], []
+        df = calculate_full_indicators(df)
+        df['Date'] = df.index.strftime('%Y-%m-%d') if hasattr(df.index, 'strftime') else df.index.astype(str).str[:10]
+        rows = convert_df_to_array_rows(df)
+        r_16_20 = [r for r in rows if "2016-01-01" <= str(r[0]) <= "2020-12-31"]
+        r_21_25 = [r for r in rows if "2021-01-01" <= str(r[0]) <= "2025-12-31"]
+        return sym, r_16_20, r_21_25
+
+    with ThreadPoolExecutor(max_workers=10) as executor:
+        results = list(executor.map(fetch_hist, missing_tickers))
+
+    added_21_25 = 0
+    added_16_20 = 0
+    for sym, r_16_20, r_21_25 in results:
+        if r_21_25:
+            data_21_25[sym] = r_21_25
+            added_21_25 += 1
+        if chunk_16_20 is not None and r_16_20:
+            data_16_20[sym] = r_16_20
+            added_16_20 += 1
+
+    if added_21_25 > 0:
+        chunk_21_25["preloaded_data"] = data_21_25
+        if "stocks" in chunk_21_25:
+            chunk_21_25["stocks"] = all_target_stocks
+        _atomic_save_json(CHUNK_2021_2025_PATH, chunk_21_25)
+        print(f"[REBALANCE] Updated history_2021_2025.json (+{added_21_25} stock(s))")
+
+    if chunk_16_20 is not None and added_16_20 > 0:
+        chunk_16_20["preloaded_data"] = data_16_20
+        if "stocks" in chunk_16_20:
+            chunk_16_20["stocks"] = all_target_stocks
+        _atomic_save_json(CHUNK_2016_2020_PATH, chunk_16_20)
+        print(f"[REBALANCE] Updated history_2016_2020.json (+{added_16_20} stock(s))")
+
+
+def write_failure_report(all_failures, ticker_name_map):
+    if os.path.exists(FAILURE_REPORT_PATH):
+        os.remove(FAILURE_REPORT_PATH)
+
+    if not all_failures:
+        print("[VERIFY] Regular-market data integrity check PASSED (0 failures).")
+        return
+
+    enriched = []
+    for f in all_failures:
+        tk = f.get("ticker", "")
+        enriched.append({
+            "ticker": tk,
+            "name": ticker_name_map.get(tk, tk),
+            "date": f.get("date", "N/A"),
+            "reason": f.get("reason", "")
+        })
+
+    with open(FAILURE_REPORT_PATH, "w", encoding="utf-8") as fp:
+        json.dump(enriched, fp, ensure_ascii=False, indent=2)
+
+    print(f"[ALERT] Regular-market verification FAILED for {len(enriched)} item(s) (raw daily fallback blocked):")
+    for item in enriched:
+        print(f"  - {item['name']} ({item['ticker']}) | {item['date']} | {item['reason']}")
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        try:
+            with open(summary_path, "a", encoding="utf-8") as sf:
+                sf.write("\n## ⚠️ 정규장 데이터 미확보 경고 (일봉 대체 차단됨)\n\n")
+                sf.write(f"총 **{len(enriched)}건**의 정규장(분봉/KRX) 데이터를 확보하지 못해 저장을 건너뛰었습니다.\n\n")
+                sf.write("| 종목명 | 종목코드 | 누락 날짜 | 사유 |\n")
+                sf.write("|---|---|---|---|\n")
+                for item in enriched:
+                    sf.write(f"| {item['name']} | `{item['ticker']}` | {item['date']} | {item['reason']} |\n")
+                sf.write("\n")
+        except Exception as e:
+            print(f"[WARN] Could not write GITHUB_STEP_SUMMARY: {e}")
+
+
 def sync_current_year_chunk():
     """
-    Incrementally sync data/history_2026_current.json (4MB) with new daily candles.
+    Incrementally sync data/history_2026_current.json with new daily candles.
+    Automatically reflects live KOSPI 200 & KOSDAQ 150 constituent additions/removals.
     """
-    print("[INFO] Checking live index constituents (KOSPI 200 + KOSDAQ 150)...")
-    kospi_items = get_kospi200_tickers()[:200]
-    kosdaq_items = get_kosdaq150_tickers()[:150]
+    # Load previous constituents for rebalance diff logging
+    prev_tickers = set()
+    prev_name_map = {}
+    if os.path.exists(STOCKS_350_PATH):
+        try:
+            with open(STOCKS_350_PATH, "r", encoding="utf-8") as f:
+                for s in json.load(f):
+                    prev_tickers.add(s["ticker"])
+                    prev_name_map[s["ticker"]] = s.get("name", s["ticker"])
+        except Exception:
+            pass
+
+    print("[INFO] Checking LIVE index constituents (KOSPI 200 + KOSDAQ 150)...")
+    kospi_items = get_kospi200_tickers(force_live=True)[:200]
+    kosdaq_items = get_kosdaq150_tickers(force_live=True)[:150]
     all_target_stocks = kospi_items + kosdaq_items
     all_symbols = [s['ticker'] for s in all_target_stocks] + ["KOSPI", "KOSDAQ", "069500", "229200"]
+    active_symbol_set = set(all_symbols)
+
+    ticker_name_map = {s["ticker"]: s.get("name", s["ticker"]) for s in all_target_stocks}
+    ticker_name_map.update({"KOSPI": "KOSPI", "KOSDAQ": "KOSDAQ", "069500": "KODEX 200", "229200": "KODEX 코스닥150"})
+
+    curr_tickers = {s["ticker"] for s in all_target_stocks}
+    added_tickers = sorted(curr_tickers - prev_tickers) if prev_tickers else []
+    removed_tickers = sorted(prev_tickers - curr_tickers) if prev_tickers else []
+
+    if added_tickers or removed_tickers:
+        print(f"[REBALANCE] Index constituent change detected! (+{len(added_tickers)} added, -{len(removed_tickers)} removed)")
+        if added_tickers:
+            added_str = ", ".join([f"{ticker_name_map.get(t, t)}({t})" for t in added_tickers])
+            print(f"  + 편입: {added_str}")
+        if removed_tickers:
+            removed_str = ", ".join([f"{prev_name_map.get(t, t)}({t})" for t in removed_tickers])
+            print(f"  - 편출: {removed_str}")
+
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            try:
+                with open(summary_path, "a", encoding="utf-8") as sf:
+                    sf.write("\n## 🔄 지수 구성종목 변경 감지 (자동 반영)\n\n")
+                    sf.write(f"- **신규 편입 ({len(added_tickers)}개)**: {', '.join([f'{ticker_name_map.get(t, t)}({t})' for t in added_tickers]) or '없음'}\n")
+                    sf.write(f"- **편출 제외 ({len(removed_tickers)}개)**: {', '.join([f'{prev_name_map.get(t, t)}({t})' for t in removed_tickers]) or '없음'}\n\n")
+            except Exception:
+                pass
 
     # 1. Update stocks_350.json
     try:
         with open(STOCKS_350_PATH, "w", encoding="utf-8") as f:
             json.dump(all_target_stocks, f, ensure_ascii=False, indent=2)
-        print(f"[INFO] Updated {STOCKS_350_PATH}")
+        print(f"[INFO] Updated {STOCKS_350_PATH} ({len(kospi_items)} KOSPI200 + {len(kosdaq_items)} KOSDAQ150)")
     except Exception as e:
         print(f"[WARN] Could not update {STOCKS_350_PATH}: {e}")
+
+    # 1.5 Backfill 2016~2025 chunks automatically if any new constituent is missing
+    backfill_historical_chunks_for_new_stocks(all_target_stocks)
 
     # 2. Load existing 2026_current file
     preloaded_data = {}
@@ -148,47 +376,49 @@ def sync_current_year_chunk():
         except Exception as e:
             print(f"[WARN] Could not read {CHUNK_2026_CURR_PATH}: {e}")
 
+    # Clean up removed (excluded) constituents from 2026_current chunk
+    stale_keys = [k for k in list(preloaded_data.keys()) if k not in active_symbol_set]
+    if stale_keys:
+        for k in stale_keys:
+            del preloaded_data[k]
+        print(f"[REBALANCE] Removed {len(stale_keys)} excluded symbol(s) from history_2026_current.json: {', '.join(stale_keys)}")
+
     print(f"[INFO] Syncing daily candles across {len(all_symbols)} active symbols into 2026~current chunk...")
 
     def process_symbol(symbol):
         existing_rows = preloaded_data.get(symbol, [])
-        sym_last_date = existing_rows[-1][0] if existing_rows else "2026-01-01"
+        sym_last_date = existing_rows[-1][0] if existing_rows else "2025-12-31"
 
-        df = fetch_candles_and_indicators(symbol, candle_count=300)
+        df, sym_failures = fetch_candles_and_indicators(symbol, sym_last_date=sym_last_date, candle_count=300)
         if df is None or len(df) == 0:
-            return symbol, sym_last_date, []
+            return symbol, sym_last_date, [], sym_failures
 
         new_array_rows = convert_df_to_array_rows(df)
         append_candidates = [r for r in new_array_rows if r[0] > sym_last_date]
-        return symbol, sym_last_date, append_candidates
+        return symbol, sym_last_date, append_candidates, sym_failures
 
     with ThreadPoolExecutor(max_workers=20) as executor:
         results = list(executor.map(process_symbol, all_symbols))
 
     updated_count = 0
     new_dates_added = set()
+    all_failures = []
 
-    for symbol, sym_last_date, new_rows in results:
+    for symbol, sym_last_date, new_rows, sym_failures in results:
+        if sym_failures:
+            all_failures.extend(sym_failures)
         if new_rows:
             updated_count += 1
             for r in new_rows:
                 new_dates_added.add(r[0])
-            
+
             existing = preloaded_data.get(symbol, [])
             combined = existing + new_rows
             preloaded_data[symbol] = combined
-        elif symbol not in preloaded_data or not preloaded_data[symbol]:
-            df_full = fetch_stock_ohlcv(symbol, candle_count=500)
-            if df_full is not None and len(df_full) >= 1:
-                df_full = calculate_full_indicators(df_full)
-                df_full['Date'] = df_full.index if 'Date' not in df_full.columns else df_full['Date']
-                df_full = df_full[df_full['Date'].astype(str) >= '2026-01-01'].copy()
-                preloaded_data[symbol] = convert_df_to_array_rows(df_full)
-                updated_count += 1
 
     if new_dates_added:
         sorted_new_dates = sorted(list(new_dates_added))
-        print(f"[SUCCESS] Added {len(sorted_new_dates)} new trading day(s): {', '.join(sorted_new_dates)}")
+        print(f"[SUCCESS] Added {len(sorted_new_dates)} new trading day(s): {', '.join(sorted_new_dates)} (updated {updated_count} symbols)")
     else:
         print("[INFO] No new dates to append (dataset is up-to-date).")
 
@@ -196,25 +426,21 @@ def sync_current_year_chunk():
         "stocks": all_target_stocks,
         "preloaded_data": preloaded_data
     }
-
-    temp_path = CHUNK_2026_CURR_PATH + ".tmp"
-    with open(temp_path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
-
-    if os.path.exists(CHUNK_2026_CURR_PATH):
-        os.remove(CHUNK_2026_CURR_PATH)
-    os.rename(temp_path, CHUNK_2026_CURR_PATH)
+    _atomic_save_json(CHUNK_2026_CURR_PATH, payload)
 
     final_size_mb = os.path.getsize(CHUNK_2026_CURR_PATH) / (1024 * 1024)
     print(f"[DONE] Saved 2026~current dataset ({final_size_mb:.2f} MB)")
+
+    write_failure_report(all_failures, ticker_name_map)
     return True
+
 
 def recalculate_all_2026_indicators_300():
     """
     Recalculate all 2026 technical indicators using exactly latest 300 verified daily candles.
     Guarantees 100% exact parity with screener.py live indicator calculations.
     """
-    chunk_2025_path = os.path.join(DATA_DIR, "history_2021_2025.json")
+    chunk_2025_path = CHUNK_2021_2025_PATH
     if not os.path.exists(chunk_2025_path) or not os.path.exists(CHUNK_2026_CURR_PATH):
         print("[WARN] Missing chunk files for 300-candle recalculation.")
         return False
@@ -224,7 +450,6 @@ def recalculate_all_2026_indicators_300():
     with open(CHUNK_2026_CURR_PATH, "r", encoding="utf-8") as f:
         chunk_2026 = json.load(f)
         d2026 = chunk_2026.get("preloaded_data", {})
-        stocks = chunk_2026.get("stocks", [])
 
     all_symbols = list(d2026.keys())
     print(f"[INFO] Recalculating indicators across {len(all_symbols)} symbols with 300 lookback window...")
@@ -236,7 +461,7 @@ def recalculate_all_2026_indicators_300():
         r26 = d2026.get(sym, [])
         if not r26:
             continue
-        
+
         # Take pure OHLCV of 2025 + 2026
         combined_ohlcv = [r[:6] for r in (r25 + r26)][-300:]
         if len(combined_ohlcv) < 30:
@@ -250,16 +475,11 @@ def recalculate_all_2026_indicators_300():
         updated_data[sym] = arr_2026
 
     chunk_2026["preloaded_data"] = updated_data
-    temp_path = CHUNK_2026_CURR_PATH + ".tmp"
-    with open(temp_path, "w", encoding="utf-8") as f:
-        json.dump(chunk_2026, f, ensure_ascii=False, separators=(',', ':'))
-
-    if os.path.exists(CHUNK_2026_CURR_PATH):
-        os.remove(CHUNK_2026_CURR_PATH)
-    os.rename(temp_path, CHUNK_2026_CURR_PATH)
+    _atomic_save_json(CHUNK_2026_CURR_PATH, chunk_2026)
 
     print(f"[SUCCESS] Recalculated 300-candle indicators for {len(updated_data)} symbols in 2026 chunk.")
     return True
+
 
 if __name__ == "__main__":
     sync_current_year_chunk()

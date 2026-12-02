@@ -2518,7 +2518,11 @@
           const sTicker = formatTicker(s.Ticker || s.ticker || '');
           const sName = String(s.Name || s.name || '').trim();
           return (rawTicker && rawTicker !== '-' && sTicker === rawTicker) || (rawName && sName === rawName);
-        });
+        }) || (Array.isArray(window.serverHoldingsStatusData) ? window.serverHoldingsStatusData.find(s => {
+          const sTicker = formatTicker(s.Ticker || s.ticker || '');
+          const sName = String(s.Name || s.name || '').trim();
+          return (rawTicker && rawTicker !== '-' && sTicker === rawTicker) || (rawName && sName === rawName);
+        }) : null);
 
         const currPrice = metric ? Number(metric.ClosePrice || metric.close || metric.CurrPrice || metric.currPrice || 0) : 0;
         const returnRate = (buyPrice > 0 && currPrice > 0) ? ((currPrice - buyPrice) / buyPrice) * 100 : 0;
@@ -2559,7 +2563,7 @@
             const bStage = String(b.Stage || b.stage || b.priority || '');
             return bTk === rawTicker && bStage.includes('물타기');
           }) : null;
-          
+
           if (existingBuy) {
             const rawProb = existingBuy.AI_Prob !== undefined ? existingBuy.AI_Prob : (existingBuy.ai_prob !== undefined ? existingBuy.ai_prob : existingBuy.aiProb);
             scaleInAiScore = (rawProb !== undefined && rawProb !== null && rawProb !== '') ? Number(rawProb) : null;
@@ -3019,6 +3023,7 @@
         buyCandidatesData = data.buyCandidates || [];
         holdingsData = data.userHoldings || [];
         const holdingsStatusData = data.holdingsStatus || [];
+        window.serverHoldingsStatusData = holdingsStatusData;
         executionLogsData = data.executionLogs || [];
         allMetricsData = data.allMetrics || [];
         kosdaqMetricsData = data.kosdaqMetrics || [];
@@ -3619,8 +3624,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
           else aiColor = '#64748b';
         }
 
-        const badgeClick = (stageText === '물타기매수') 
-          ? `quickRegister('${name}', '${ticker}', ${item.ClosePrice || item.price || 0})` 
+        const badgeClick = (stageText === '물타기매수')
+          ? `quickRegister('${name}', '${ticker}', ${item.ClosePrice || item.price || 0})`
           : `showDetailsModal('${name}', '${stageText}', '${reason}', '${tierClass}')`;
         const badgeTitle = (stageText === '물타기매수') ? '클릭 시 물타기 체결/평단가 수정' : '클릭 시 포착 사유 확인';
 
@@ -3691,7 +3696,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
 
         const isClickable = (statusText === '전략매수' || statusText === '관심종목');
         const reason = (item.Reason || item.reason || (statusText === '전략매수' ? `[${activeSlot.name}] 실시간 전략 매수 조건 충족` : (statusText === '관심종목' ? `[${activeSlot.name}] 진입 대기` : ''))).replace(/'/g, "\\'");
-        const badgeAttr = isClickable 
+        const badgeAttr = isClickable
           ? `onclick="showDetailsModal('${name}', '${statusText}', '${reason}', '${badgeClass}')" style="cursor:pointer;" title="클릭 시 포착 사유 확인"`
           : `style="cursor:default;"`;
 
@@ -3776,7 +3781,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
 
         const isClickable = (statusText === '전략매수' || statusText === '관심종목');
         const reason = (item.Reason || item.reason || (statusText === '전략매수' ? `[${activeSlot.name}] 실시간 전략 매수 조건 충족` : (statusText === '관심종목' ? `[${activeSlot.name}] 진입 대기` : ''))).replace(/'/g, "\\'");
-        const badgeAttr = isClickable 
+        const badgeAttr = isClickable
           ? `onclick="showDetailsModal('${name}', '${statusText}', '${reason}', '${badgeClass}')" style="cursor:pointer;" title="클릭 시 포착 사유 확인"`
           : `style="cursor:default;"`;
 
@@ -3904,8 +3909,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         const hBadgeClick = isScaleIn
           ? `quickRegister('${displayName.replace(/'/g, "\\'")}', '${displayTicker}', ${buyPrice})`
           : (isKeep ? '' : `showDetailsModal('${displayName.replace(/'/g, "\\'")}', '${statusText}', '${escapedDetails}', '${badgeClass}')`);
-        const hBadgeTitle = isScaleIn 
-          ? '클릭 시 물타기 체결/평단가 수정' 
+        const hBadgeTitle = isScaleIn
+          ? '클릭 시 물타기 체결/평단가 수정'
           : (isKeep ? '' : '클릭 시 감시 사유 확인');
         const cursorStyle = isKeep ? 'cursor: default;' : 'cursor: pointer;';
 
@@ -3992,10 +3997,10 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
           else if (bBandPctVal >= 1.0) bbColor = '#f87171';
         }
 
-        const rawDisparity = (item.Disparity20 !== undefined && item.Disparity20 !== null && item.Disparity20 !== '' && item.Disparity20 !== '-') 
-          ? item.Disparity20 
+        const rawDisparity = (item.Disparity20 !== undefined && item.Disparity20 !== null && item.Disparity20 !== '' && item.Disparity20 !== '-')
+          ? item.Disparity20
           : (item.disparity20 !== undefined && item.disparity20 !== null && item.disparity20 !== '' && item.disparity20 !== '-'
-            ? item.disparity20 
+            ? item.disparity20
             : (item['이격도'] || item.Disparity || item.disparity));
 
         const dispVal = (rawDisparity !== undefined && rawDisparity !== null && rawDisparity !== '' && !isNaN(Number(rawDisparity))) ? Number(rawDisparity) : NaN;
@@ -4205,8 +4210,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         });
         const result = await resp.json();
         if (result.success) {
-          const actionMsg = result.isUpdated 
-            ? `[${name} (${ticker})] 보유 종목의 평단가가 수정되었습니다.` 
+          const actionMsg = result.isUpdated
+            ? `[${name} (${ticker})] 보유 종목의 평단가가 수정되었습니다.`
             : `[${name} (${ticker})] 보유 종목이 등록되었습니다.`;
           showInfoModal('완료', actionMsg);
           closeRegisterModal();

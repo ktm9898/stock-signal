@@ -70,18 +70,23 @@ def fetch_official_etf_constituents(etf_code, market_name):
         for g in grid:
             nm = g.get('STK_NM_KOR', '').strip()
             if nm and not any(k in nm for k in ['원화예치금', '설정원금', '현금', '선물']):
-                ticker = master_map.get(nm, '')
+                raw_code = str(g.get('STK_CD') or g.get('CMP_CD') or g.get('ISU_CD') or g.get('ITEM_CD') or '').strip()
+                raw_code = re.sub(r'^[A-Za-z]', '', raw_code)
+                ticker = raw_code.zfill(6) if raw_code.isdigit() and len(raw_code) <= 6 else master_map.get(nm, '')
                 if ticker and ticker not in seen:
                     seen.add(ticker)
                     items.append({"ticker": ticker, "name": nm, "market": market_name})
         return items
     except Exception as e:
         print(f"[WARN] Failed fetching official ETF {etf_code} constituents: {e}")
+        return []
 import threading
 
 # Cache preloaded verified historical clean regular market data (2021~2026, ~300 candles)
 _PRELOADED_HISTORY_CACHE = None
 _PRELOADED_CACHE_LOCK = threading.Lock()
+_MISSING_REGULAR_TICKERS = set()
+_MISSING_REGULAR_LOCK = threading.Lock()
 
 def get_preloaded_base_candles(ticker):
     """
@@ -259,8 +264,12 @@ def get_ohlcv_data(ticker, start_date, end_date):
                             base_rows[-1]["종가"] = float(clean_today["종가"])
                             base_rows[-1]["거래량"] = float(clean_today["거래량"])
                             base_rows = base_rows[-300:]
+                    else:
+                        with _MISSING_REGULAR_LOCK:
+                            _MISSING_REGULAR_TICKERS.add(clean_t)
                 except Exception:
-                    pass
+                    with _MISSING_REGULAR_LOCK:
+                        _MISSING_REGULAR_TICKERS.add(clean_t)
 
             return pd.DataFrame(base_rows)
     except Exception as e:
@@ -1423,14 +1432,21 @@ if __name__ == "__main__":
         })
 
     # 4. Post to Google Sheets API
+    missing_reg_list = sorted(_MISSING_REGULAR_TICKERS)
+    regular_warn_suffix = ""
+    if 0 < len(missing_reg_list) < 300:
+        sample_str = ", ".join(missing_reg_list[:10]) + ("..." if len(missing_reg_list) > 10 else "")
+        print(f"[WARN] 정규장(분봉/KRX) 미확보 {len(missing_reg_list)}종목 (일반 일봉 대체 안 함): {sample_str}")
+        regular_warn_suffix = f" | ⚠️정규장 미확보 {len(missing_reg_list)}건({sample_str})"
+
     if gas_url:
         print("[4/4] Posting screening results to Google Sheets...")
         strategy_desc = f" [{active_slot.get('name')}]" if active_slot else ""
         log_payload = {
-            "status": "SUCCESS",
+            "status": "WARN" if regular_warn_suffix else "SUCCESS",
             "scanned": len(all_target_items),
             "count": len(buy_candidates),
-            "message": f"KOSPI 200 ({len(kospi_items)}개), KOSDAQ 150 ({len(kosdaq_items)}개) 종목 검사 완료{strategy_desc} (매수 신호: {len(buy_candidates)}개, 물타기: {len(scale_in_buys)}개)"
+            "message": f"KOSPI 200 ({len(kospi_items)}개), KOSDAQ 150 ({len(kosdaq_items)}개) 종목 검사 완료{strategy_desc} (매수 신호: {len(buy_candidates)}개, 물타기: {len(scale_in_buys)}개){regular_warn_suffix}"
         }
         post_to_google_sheets(gas_url, "update_buy_candidates", {
             "candidates": buy_candidates,

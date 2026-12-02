@@ -47,3 +47,12 @@ jobs:
             git commit -m "chore(data): auto-update backtest dataset chunk [skip ci]"
             git push origin main
           fi
+
+      - name: Verify Regular Market Data Integrity
+        run: |
+          if [ -f regular_market_failures.json ]; then
+            echo "::error::Regular-market (minute/KRX) data failed for one or more stocks. Raw daily fallback was blocked."
+            cat regular_market_failures.json
+            exit 1
+          fi
+          echo "All regular-market candles verified cleanly."

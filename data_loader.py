@@ -46,19 +46,66 @@ def ensure_data_dir():
     if not os.path.exists(DATA_DIR):
         os.makedirs(DATA_DIR, exist_ok=True)
 
-def get_kospi200_tickers():
-    """Retrieve official KOSPI 200 list of tickers and names (Verified Master JSON -> PyKRX)."""
-    # 1. Fast path: Read from data/stocks_350.json
+def _fetch_official_etf_constituents(etf_code, market_name):
+    """Fetch official KOSPI 200 / KOSDAQ 150 constituents from WiseReport/Naver ETF portfolio API."""
+    url = f"https://navercomp.wisereport.co.kr/v2/ETF/index.aspx?cmp_cd={etf_code}"
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    try:
+        res = requests.get(url, headers=headers, timeout=10)
+        m = re.search(r'var\s+CU_data\s*=\s*(\{.*?\});\s*var', res.text, re.DOTALL)
+        if not m:
+            return []
+        grid = json.loads(m.group(1)).get('grid_data', [])
+
+        master_map = {}
+        if os.path.exists(STOCKS_350_PATH):
+            try:
+                with open(STOCKS_350_PATH, "r", encoding="utf-8") as f:
+                    for s in json.load(f):
+                        master_map[s["name"]] = s["ticker"]
+            except Exception:
+                pass
+
+        items = []
+        seen = set()
+        for g in grid:
+            nm = str(g.get('STK_NM_KOR', '')).strip()
+            if not nm or any(k in nm for k in ['원화예치금', '설정원금', '현금', '선물']):
+                continue
+            raw_code = str(g.get('STK_CD') or g.get('CMP_CD') or g.get('ISU_CD') or g.get('ITEM_CD') or '').strip()
+            raw_code = re.sub(r'^[A-Za-z]', '', raw_code)
+            ticker = raw_code.zfill(6) if raw_code.isdigit() and len(raw_code) <= 6 else master_map.get(nm, '')
+            if ticker and ticker not in seen:
+                seen.add(ticker)
+                items.append({"ticker": ticker, "name": nm, "market": market_name})
+        return items
+    except Exception as e:
+        print(f"[WARN] Failed fetching official ETF {etf_code} constituents: {e}")
+        return []
+
+def _load_stocks_350_market(market_name, min_count, max_count):
     if os.path.exists(STOCKS_350_PATH):
         try:
             with open(STOCKS_350_PATH, "r", encoding="utf-8") as f:
                 stocks = json.load(f)
-                k200 = [s for s in stocks if s.get("market") == "KOSPI200"]
-                if len(k200) >= 195:
-                    return k200[:200]
+                filtered = [s for s in stocks if s.get("market") == market_name]
+                if len(filtered) >= min_count:
+                    return filtered[:max_count]
         except Exception:
             pass
+    return []
 
+def get_kospi200_tickers(force_live=False):
+    """Retrieve official KOSPI 200 list of tickers and names.
+    When force_live=True: PyKRX (KRX official) -> ETF API -> stocks_350.json fallback.
+    When force_live=False: stocks_350.json -> PyKRX -> ETF API.
+    """
+    if not force_live:
+        cached = _load_stocks_350_market("KOSPI200", 195, 200)
+        if cached:
+            return cached
+
+    # Live 1st Priority: PyKRX official KRX index 1028 (KOSPI 200)
     items = []
     seen = set()
     try:
@@ -76,21 +123,31 @@ def get_kospi200_tickers():
     except Exception as e:
         print(f"[WARN] PyKRX KOSPI 200 index failed: {e}")
 
+    # Live 2nd Priority: KODEX 200 ETF (069500) Official Portfolio API
+    etf_items = _fetch_official_etf_constituents("069500", "KOSPI200")
+    if len(etf_items) >= 195:
+        return etf_items[:200]
+
+    # Final Fallback: Cached stocks_350.json
+    if force_live:
+        print("[WARN] Live KOSPI 200 constituent fetch failed; falling back to data/stocks_350.json")
+        cached = _load_stocks_350_market("KOSPI200", 195, 200)
+        if cached:
+            return cached
+
     return items[:200]
 
-def get_kosdaq150_tickers():
-    """Retrieve official KOSDAQ 150 list of tickers and names (Verified Master JSON -> PyKRX)."""
-    # 1. Fast path: Read from data/stocks_350.json (Contains SOOP and all official 150 constituents)
-    if os.path.exists(STOCKS_350_PATH):
-        try:
-            with open(STOCKS_350_PATH, "r", encoding="utf-8") as f:
-                stocks = json.load(f)
-                kq150 = [s for s in stocks if s.get("market") == "KOSDAQ150"]
-                if len(kq150) >= 145:
-                    return kq150[:150]
-        except Exception:
-            pass
+def get_kosdaq150_tickers(force_live=False):
+    """Retrieve official KOSDAQ 150 list of tickers and names.
+    When force_live=True: PyKRX (KRX official) -> ETF API -> stocks_350.json fallback.
+    When force_live=False: stocks_350.json -> PyKRX -> ETF API.
+    """
+    if not force_live:
+        cached = _load_stocks_350_market("KOSDAQ150", 145, 150)
+        if cached:
+            return cached
 
+    # Live 1st Priority: PyKRX official KRX index 2203 / 2011 (KOSDAQ 150)
     items = []
     seen = set()
     try:
@@ -108,6 +165,18 @@ def get_kosdaq150_tickers():
                         return items[:150]
     except Exception as e:
         print(f"[WARN] PyKRX KOSDAQ 150 index failed: {e}")
+
+    # Live 2nd Priority: KODEX 코스닥150 ETF (229200) Official Portfolio API
+    etf_items = _fetch_official_etf_constituents("229200", "KOSDAQ150")
+    if len(etf_items) >= 145:
+        return etf_items[:150]
+
+    # Final Fallback: Cached stocks_350.json
+    if force_live:
+        print("[WARN] Live KOSDAQ 150 constituent fetch failed; falling back to data/stocks_350.json")
+        cached = _load_stocks_350_market("KOSDAQ150", 145, 150)
+        if cached:
+            return cached
 
     return items[:150]
 
