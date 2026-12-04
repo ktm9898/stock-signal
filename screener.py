@@ -256,39 +256,50 @@ def get_ohlcv_data(ticker, start_date, end_date):
             kst_now = utc_now.astimezone(datetime.timezone(datetime.timedelta(hours=9)))
             today_str = kst_now.strftime("%Y-%m-%d")
 
-            # Check if today is a weekday and market has started (>= 09:00 KST, or >= 10:00 on CSAT Day)
-            start_hour = 10 if today_str == "2026-11-19" else 9
-            if kst_now.weekday() < 5 and kst_now >= kst_now.replace(hour=start_hour, minute=0, second=0, microsecond=0):
-                try:
-                    from regular_market_data import get_clean_regular_ohlcv
-                    clean_today = get_clean_regular_ohlcv(clean_t, today_str)
-                    if clean_today and clean_today.get("종가", 0) > 0:
-                        if today_str > last_date:
-                            base_rows.append({
-                                "Date": today_str,
-                                "시가": float(clean_today["시가"]),
-                                "고가": float(clean_today["고가"]),
-                                "저가": float(clean_today["저가"]),
-                                "종가": float(clean_today["종가"]),
-                                "거래량": float(clean_today["거래량"])
-                            })
-                            base_rows = base_rows[-300:]
-                        elif today_str == last_date:
-                            # Overwrite today's candle with pure 15:30 regular market OHLCV
-                            base_rows[-1]["시가"] = float(clean_today["시가"])
-                            base_rows[-1]["고가"] = float(clean_today["고가"])
-                            base_rows[-1]["저가"] = float(clean_today["저가"])
-                            base_rows[-1]["종가"] = float(clean_today["종가"])
-                            base_rows[-1]["거래량"] = float(clean_today["거래량"])
-                            base_rows = base_rows[-300:]
-                    else:
+            # Guard against stale preloaded cache (e.g., stock excluded from index so 2026 chunk is absent)
+            is_stale_base = False
+            try:
+                last_dt = datetime.datetime.strptime(last_date[:10], "%Y-%m-%d").date()
+                if (kst_now.date() - last_dt).days > 10:
+                    is_stale_base = True
+                    print(f"[INFO] Preloaded base for {clean_t} is stale (last_date={last_date}). Falling back to live FChart fetch.")
+            except Exception:
+                is_stale_base = True
+
+            if not is_stale_base:
+                # Check if today is a weekday and market has started (>= 09:00 KST, or >= 10:00 on CSAT Day)
+                start_hour = 10 if today_str == "2026-11-19" else 9
+                if kst_now.weekday() < 5 and kst_now >= kst_now.replace(hour=start_hour, minute=0, second=0, microsecond=0):
+                    try:
+                        from regular_market_data import get_clean_regular_ohlcv
+                        clean_today = get_clean_regular_ohlcv(clean_t, today_str)
+                        if clean_today and clean_today.get("종가", 0) > 0:
+                            if today_str > last_date:
+                                base_rows.append({
+                                    "Date": today_str,
+                                    "시가": float(clean_today["시가"]),
+                                    "고가": float(clean_today["고가"]),
+                                    "저가": float(clean_today["저가"]),
+                                    "종가": float(clean_today["종가"]),
+                                    "거래량": float(clean_today["거래량"])
+                                })
+                                base_rows = base_rows[-300:]
+                            elif today_str == last_date:
+                                # Overwrite today's candle with pure 15:30 regular market OHLCV
+                                base_rows[-1]["시가"] = float(clean_today["시가"])
+                                base_rows[-1]["고가"] = float(clean_today["고가"])
+                                base_rows[-1]["저가"] = float(clean_today["저가"])
+                                base_rows[-1]["종가"] = float(clean_today["종가"])
+                                base_rows[-1]["거래량"] = float(clean_today["거래량"])
+                                base_rows = base_rows[-300:]
+                        else:
+                            with _MISSING_REGULAR_LOCK:
+                                _MISSING_REGULAR_TICKERS.add(clean_t)
+                    except Exception:
                         with _MISSING_REGULAR_LOCK:
                             _MISSING_REGULAR_TICKERS.add(clean_t)
-                except Exception:
-                    with _MISSING_REGULAR_LOCK:
-                        _MISSING_REGULAR_TICKERS.add(clean_t)
 
-            return pd.DataFrame(base_rows)
+                return pd.DataFrame(base_rows)
     except Exception as e:
         print(f"[WARN] Base dataset retrieval failed for {clean_t}: {e}")
 
