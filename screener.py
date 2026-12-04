@@ -101,6 +101,7 @@ import threading
 
 # Cache preloaded verified historical clean regular market data (2021~2026, ~300 candles)
 _PRELOADED_HISTORY_CACHE = None
+_PRELOADED_LATEST_DATE = None
 _PRELOADED_CACHE_LOCK = threading.Lock()
 _MISSING_REGULAR_TICKERS = set()
 _MISSING_REGULAR_LOCK = threading.Lock()
@@ -111,11 +112,12 @@ def get_preloaded_base_candles(ticker):
     Combines tail of 2021_2025 and 2026_current (approx. 300 clean daily candles).
     Returns list of dicts: [{'Date': 'YYYY-MM-DD', '시가': float, '고가': float, '저가': float, '종가': float, '거래량': float}, ...]
     """
-    global _PRELOADED_HISTORY_CACHE
+    global _PRELOADED_HISTORY_CACHE, _PRELOADED_LATEST_DATE
     if _PRELOADED_HISTORY_CACHE is None:
         with _PRELOADED_CACHE_LOCK:
             if _PRELOADED_HISTORY_CACHE is None:
                 temp_cache = {}
+                latest_dataset_date = ""
                 data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
                 p2026 = os.path.join(data_dir, "history_2026_current.json")
                 p2025 = os.path.join(data_dir, "history_2021_2025.json")
@@ -151,6 +153,11 @@ def get_preloaded_base_candles(ticker):
                         }
                         for r in combined if len(r) >= 6
                     ]
+                    if temp_cache[sym]:
+                        sym_last_date = temp_cache[sym][-1]["Date"]
+                        if sym_last_date > latest_dataset_date:
+                            latest_dataset_date = sym_last_date
+                _PRELOADED_LATEST_DATE = latest_dataset_date
                 _PRELOADED_HISTORY_CACHE = temp_cache
 
     clean_sym = str(ticker).zfill(6)
@@ -256,15 +263,21 @@ def get_ohlcv_data(ticker, start_date, end_date):
             kst_now = utc_now.astimezone(datetime.timezone(datetime.timedelta(hours=9)))
             today_str = kst_now.strftime("%Y-%m-%d")
 
-            # Guard against stale preloaded cache (e.g., stock excluded from index so 2026 chunk is absent)
+            # Guard against stale preloaded cache:
+            # 1) Immediate (0-day lag): ticker lags behind the dataset's latest trading date (e.g., excluded stock)
+            # 2) Global fallback: entire preloaded dataset is older than 10 calendar days
             is_stale_base = False
-            try:
-                last_dt = datetime.datetime.strptime(last_date[:10], "%Y-%m-%d").date()
-                if (kst_now.date() - last_dt).days > 10:
-                    is_stale_base = True
-                    print(f"[INFO] Preloaded base for {clean_t} is stale (last_date={last_date}). Falling back to live FChart fetch.")
-            except Exception:
+            if _PRELOADED_LATEST_DATE and last_date < _PRELOADED_LATEST_DATE:
                 is_stale_base = True
+                print(f"[INFO] Preloaded base for {clean_t} lags dataset latest date ({last_date} < {_PRELOADED_LATEST_DATE}). Falling back to live FChart fetch.")
+            else:
+                try:
+                    last_dt = datetime.datetime.strptime(last_date[:10], "%Y-%m-%d").date()
+                    if (kst_now.date() - last_dt).days > 10:
+                        is_stale_base = True
+                        print(f"[INFO] Preloaded base for {clean_t} is stale (last_date={last_date}). Falling back to live FChart fetch.")
+                except Exception:
+                    is_stale_base = True
 
             if not is_stale_base:
                 # Check if today is a weekday and market has started (>= 09:00 KST, or >= 10:00 on CSAT Day)
