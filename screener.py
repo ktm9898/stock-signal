@@ -1005,7 +1005,7 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
         lines.append("• 없음")
     lines.append("")
 
-    # 4. Holdings Status & Average Return
+    # 4. Holdings Status & Average Return (Summary Only)
     lines.append(f"💼 <b>보유종목 현황 ({len(holdings_status)}종목)</b>")
     if holdings_status:
         valid_returns = []
@@ -1015,21 +1015,14 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
             except (TypeError, ValueError):
                 pass
         avg_ret = sum(valid_returns) / len(valid_returns) if valid_returns else 0.0
+        gain_cnt = sum(1 for r in valid_returns if r > 0)
+        loss_cnt = sum(1 for r in valid_returns if r < 0)
+        flat_cnt = len(valid_returns) - gain_cnt - loss_cnt
+        count_summary = f"수익 {gain_cnt}종목 / 손실 {loss_cnt}종목"
+        if flat_cnt > 0:
+            count_summary += f" / 보합 {flat_cnt}종목"
         lines.append(f"• <b>평균 수익률: {avg_ret:+.2f}%</b>")
-
-        sorted_holdings = sorted(
-            holdings_status,
-            key=lambda x: float(x.get("returnRate", 0.0)) if x.get("returnRate") is not None else -9999.0,
-            reverse=True,
-        )
-        for h in sorted_holdings:
-            name = esc(h.get("name", ""))
-            ticker = esc(h.get("ticker", ""))
-            ret_val = float(h.get("returnRate", 0.0)) if h.get("returnRate") is not None else 0.0
-            icon = "🔺" if ret_val > 0 else ("🔹" if ret_val < 0 else "▫️")
-            price = fmt_price(h.get("currPrice"))
-            status_tag = f" [{esc(h.get('signalLevel'))}]" if h.get("isAlert") and h.get("signalLevel") else ""
-            lines.append(f"  {icon} {name} ({ticker}): <b>{ret_val:+.2f}%</b> ({price}){status_tag}")
+        lines.append(f"• {count_summary}")
     else:
         lines.append("• 보유종목 없음")
 
