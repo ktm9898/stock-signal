@@ -46,6 +46,22 @@ try:
 except ImportError:
     BeautifulSoup = None
 
+def normalize_stock_ticker(raw_code):
+    s = str(raw_code or '').strip().upper()
+    if s in {"KOSPI", "KOSDAQ"}:
+        return s
+    if len(s) == 7 and s.startswith('A') and s[1:].isalnum():
+        s = s[1:]
+    if s.isdigit() and len(s) <= 6:
+        return s.zfill(6)
+    if len(s) == 6 and s.isalnum():
+        return s
+    return s
+
+def is_stock_ticker(sym):
+    s = str(sym or '').strip().upper()
+    return s not in {"KOSPI", "KOSDAQ"} and len(s) == 6 and s.isalnum()
+
 def fetch_official_etf_constituents(etf_code, market_name):
     """Fetch official KOSPI 200 / KOSDAQ 150 constituents from WiseReport/Naver ETF portfolio API."""
     url = f"https://navercomp.wisereport.co.kr/v2/ETF/index.aspx?cmp_cd={etf_code}"
@@ -71,8 +87,8 @@ def fetch_official_etf_constituents(etf_code, market_name):
             nm = g.get('STK_NM_KOR', '').strip()
             if nm and not any(k in nm for k in ['원화예치금', '설정원금', '현금', '선물']):
                 raw_code = str(g.get('STK_CD') or g.get('CMP_CD') or g.get('ISU_CD') or g.get('ITEM_CD') or '').strip()
-                raw_code = re.sub(r'^[A-Za-z]', '', raw_code)
-                ticker = raw_code.zfill(6) if raw_code.isdigit() and len(raw_code) <= 6 else master_map.get(nm, '')
+                cand = normalize_stock_ticker(raw_code)
+                ticker = cand if is_stock_ticker(cand) else master_map.get(nm, '')
                 if ticker and ticker not in seen:
                     seen.add(ticker)
                     items.append({"ticker": ticker, "name": nm, "market": market_name})
@@ -149,14 +165,14 @@ def get_kospi200_tickers():
                 stocks = json.load(f)
                 k200 = [s for s in stocks if s.get("market") == "KOSPI200"]
                 if len(k200) >= 195:
-                    return k200[:200]
+                    return k200
         except Exception:
             pass
 
     # 2. Priority: Fetch from KODEX 200 ETF (069500) Official Portfolio API
     etf_items = fetch_official_etf_constituents("069500", "KOSPI200")
     if len(etf_items) >= 195:
-        return etf_items[:200]
+        return etf_items
 
     # 3. Fallback: PyKRX Index 1028 (KOSPI 200)
     items = []
@@ -166,17 +182,17 @@ def get_kospi200_tickers():
             tickers = stock.get_index_portfolio_deposit_file("1028")
             if tickers and len(tickers) > 0:
                 for ticker in tickers:
-                    clean_t = str(ticker).zfill(6)
+                    clean_t = normalize_stock_ticker(ticker)
                     name = stock.get_market_ticker_name(clean_t)
-                    if clean_t not in seen:
+                    if clean_t and clean_t not in seen:
                         seen.add(clean_t)
                         items.append({"ticker": clean_t, "name": name, "market": "KOSPI200"})
                 if len(items) >= 195:
-                    return items[:200]
+                    return items
     except Exception as e:
         print(f"[WARN] PyKRX KOSPI 200 index failed: {e}")
 
-    return items[:200]
+    return items
 
 def get_kosdaq150_tickers():
     """Retrieve official KOSDAQ 150 list of tickers and names (Verified Master JSON -> Official ETF Portfolio -> PyKRX)."""
@@ -188,14 +204,14 @@ def get_kosdaq150_tickers():
                 stocks = json.load(f)
                 kd150 = [s for s in stocks if s.get("market") == "KOSDAQ150"]
                 if len(kd150) >= 145:
-                    return kd150[:150]
+                    return kd150
         except Exception:
             pass
 
     # 2. Priority: Fetch from KODEX 코스닥150 ETF (229200) Official Portfolio API
     etf_items = fetch_official_etf_constituents("229200", "KOSDAQ150")
     if len(etf_items) >= 145:
-        return etf_items[:150]
+        return etf_items
 
     # 3. Fallback: PyKRX Index 2203 / 2011 (KOSDAQ 150)
     items = []
@@ -206,17 +222,17 @@ def get_kosdaq150_tickers():
                 tickers = stock.get_index_portfolio_deposit_file(idx_code)
                 if tickers and len(tickers) > 0:
                     for ticker in tickers:
-                        clean_t = str(ticker).zfill(6)
+                        clean_t = normalize_stock_ticker(ticker)
                         name = stock.get_market_ticker_name(clean_t)
-                        if clean_t not in seen:
+                        if clean_t and clean_t not in seen:
                             seen.add(clean_t)
                             items.append({"ticker": clean_t, "name": name, "market": "KOSDAQ150"})
                     if len(items) >= 145:
-                        return items[:150]
+                        return items
     except Exception as e:
         print(f"[WARN] PyKRX KOSDAQ 150 index failed: {e}")
 
-    return items[:150]
+    return items
 
 def get_ohlcv_data(ticker, start_date, end_date):
     """
@@ -301,7 +317,7 @@ def get_ohlcv_data(ticker, start_date, end_date):
                 })
         if len(rows) >= 30:
             # Match update_backtest_data.py: Overwrite recent candles with 15:30 minute candles to eliminate after-market distortion
-            if clean_t.isdigit():
+            if is_stock_ticker(clean_t):
                 try:
                     from regular_market_data import fetch_naver_minute_regular_ohlcv
                     clean_week_candles = fetch_naver_minute_regular_ohlcv(clean_t, candle_count=3000)
@@ -1375,8 +1391,9 @@ if __name__ == "__main__":
                         
                         if h_df is None:
                             # Fallback fetch only if stock is non-KOSPI200 holding
-                            if matched_ticker.isdigit():
-                                matched_ticker = matched_ticker.zfill(6)
+                            norm_tk = normalize_stock_ticker(matched_ticker)
+                            if is_stock_ticker(norm_tk):
+                                matched_ticker = norm_tk
                                 h_df = get_ohlcv_data(matched_ticker, start_date, end_date)
                                 h_df = check_and_trim_incomplete_candle(h_df)
                                 if h_df is not None and len(h_df) >= 30:
@@ -1388,7 +1405,7 @@ if __name__ == "__main__":
 
                         sell_res = evaluate_sell_signal(h_df, h_price, active_slot=active_slot)
                         if sell_res:
-                            sell_res["ticker"] = matched_ticker if matched_ticker.isdigit() else h_ticker
+                            sell_res["ticker"] = matched_ticker if is_stock_ticker(matched_ticker) else h_ticker
                             sell_res["name"] = matched_name if matched_name else h_name
                             holdings_status.append(sell_res)
                             if sell_res.get("isAlert"):

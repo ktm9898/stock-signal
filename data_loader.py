@@ -46,6 +46,25 @@ def ensure_data_dir():
     if not os.path.exists(DATA_DIR):
         os.makedirs(DATA_DIR, exist_ok=True)
 
+def normalize_stock_ticker(raw_code):
+    """Normalize a KRX stock/ETF ticker (supports both 6-digit numeric and 6-char alphanumeric like 0009K0, 0126Z0)."""
+    s = str(raw_code or '').strip().upper()
+    if s in {"KOSPI", "KOSDAQ"}:
+        return s
+    # Strip single leading 'A' prefix used by some feeds (e.g., A005930 -> 005930)
+    if len(s) == 7 and s.startswith('A') and s[1:].isalnum():
+        s = s[1:]
+    if s.isdigit() and len(s) <= 6:
+        return s.zfill(6)
+    if len(s) == 6 and s.isalnum():
+        return s
+    return s
+
+def is_stock_ticker(sym):
+    """Return True for tradable 6-char KRX stock/ETF tickers (numeric or alphanumeric), False for index names."""
+    s = str(sym or '').strip().upper()
+    return s not in {"KOSPI", "KOSDAQ"} and len(s) == 6 and s.isalnum()
+
 def _fetch_official_etf_constituents(etf_code, market_name):
     """Fetch official KOSPI 200 / KOSDAQ 150 constituents from WiseReport/Naver ETF portfolio API."""
     url = f"https://navercomp.wisereport.co.kr/v2/ETF/index.aspx?cmp_cd={etf_code}"
@@ -73,8 +92,8 @@ def _fetch_official_etf_constituents(etf_code, market_name):
             if not nm or any(k in nm for k in ['원화예치금', '설정원금', '현금', '선물']):
                 continue
             raw_code = str(g.get('STK_CD') or g.get('CMP_CD') or g.get('ISU_CD') or g.get('ITEM_CD') or '').strip()
-            raw_code = re.sub(r'^[A-Za-z]', '', raw_code)
-            ticker = raw_code.zfill(6) if raw_code.isdigit() and len(raw_code) <= 6 else master_map.get(nm, '')
+            cand = normalize_stock_ticker(raw_code)
+            ticker = cand if is_stock_ticker(cand) else master_map.get(nm, '')
             if ticker and ticker not in seen:
                 seen.add(ticker)
                 items.append({"ticker": ticker, "name": nm, "market": market_name})
@@ -83,25 +102,25 @@ def _fetch_official_etf_constituents(etf_code, market_name):
         print(f"[WARN] Failed fetching official ETF {etf_code} constituents: {e}")
         return []
 
-def _load_stocks_350_market(market_name, min_count, max_count):
+def _load_stocks_350_market(market_name, min_count):
     if os.path.exists(STOCKS_350_PATH):
         try:
             with open(STOCKS_350_PATH, "r", encoding="utf-8") as f:
                 stocks = json.load(f)
                 filtered = [s for s in stocks if s.get("market") == market_name]
                 if len(filtered) >= min_count:
-                    return filtered[:max_count]
+                    return filtered
         except Exception:
             pass
     return []
 
 def get_kospi200_tickers(force_live=False):
-    """Retrieve official KOSPI 200 list of tickers and names.
+    """Retrieve official KOSPI 200 list of tickers and names (preserves >200 count during spin-off/special inclusions).
     When force_live=True: PyKRX (KRX official) -> ETF API -> stocks_350.json fallback.
     When force_live=False: stocks_350.json -> PyKRX -> ETF API.
     """
     if not force_live:
-        cached = _load_stocks_350_market("KOSPI200", 195, 200)
+        cached = _load_stocks_350_market("KOSPI200", 195)
         if cached:
             return cached
 
@@ -113,37 +132,37 @@ def get_kospi200_tickers(force_live=False):
             tickers = stock.get_index_portfolio_deposit_file("1028")
             if tickers and len(tickers) > 0:
                 for ticker in tickers:
-                    clean_t = str(ticker).zfill(6)
+                    clean_t = normalize_stock_ticker(ticker)
                     name = stock.get_market_ticker_name(clean_t)
-                    if clean_t not in seen:
+                    if clean_t and clean_t not in seen:
                         seen.add(clean_t)
                         items.append({"ticker": clean_t, "name": name, "market": "KOSPI200"})
                 if len(items) >= 195:
-                    return items[:200]
+                    return items
     except Exception as e:
         print(f"[WARN] PyKRX KOSPI 200 index failed: {e}")
 
     # Live 2nd Priority: KODEX 200 ETF (069500) Official Portfolio API
     etf_items = _fetch_official_etf_constituents("069500", "KOSPI200")
     if len(etf_items) >= 195:
-        return etf_items[:200]
+        return etf_items
 
     # Final Fallback: Cached stocks_350.json
     if force_live:
         print("[WARN] Live KOSPI 200 constituent fetch failed; falling back to data/stocks_350.json")
-        cached = _load_stocks_350_market("KOSPI200", 195, 200)
+        cached = _load_stocks_350_market("KOSPI200", 195)
         if cached:
             return cached
 
-    return items[:200]
+    return items
 
 def get_kosdaq150_tickers(force_live=False):
-    """Retrieve official KOSDAQ 150 list of tickers and names.
+    """Retrieve official KOSDAQ 150 list of tickers and names (preserves >150 count during spin-off/special inclusions).
     When force_live=True: PyKRX (KRX official) -> ETF API -> stocks_350.json fallback.
     When force_live=False: stocks_350.json -> PyKRX -> ETF API.
     """
     if not force_live:
-        cached = _load_stocks_350_market("KOSDAQ150", 145, 150)
+        cached = _load_stocks_350_market("KOSDAQ150", 145)
         if cached:
             return cached
 
@@ -156,33 +175,33 @@ def get_kosdaq150_tickers(force_live=False):
                 tickers = stock.get_index_portfolio_deposit_file(idx_code)
                 if tickers and len(tickers) > 0:
                     for ticker in tickers:
-                        clean_t = str(ticker).zfill(6)
+                        clean_t = normalize_stock_ticker(ticker)
                         name = stock.get_market_ticker_name(clean_t)
-                        if clean_t not in seen:
+                        if clean_t and clean_t not in seen:
                             seen.add(clean_t)
                             items.append({"ticker": clean_t, "name": name, "market": "KOSDAQ150"})
                     if len(items) >= 145:
-                        return items[:150]
+                        return items
     except Exception as e:
         print(f"[WARN] PyKRX KOSDAQ 150 index failed: {e}")
 
     # Live 2nd Priority: KODEX 코스닥150 ETF (229200) Official Portfolio API
     etf_items = _fetch_official_etf_constituents("229200", "KOSDAQ150")
     if len(etf_items) >= 145:
-        return etf_items[:150]
+        return etf_items
 
     # Final Fallback: Cached stocks_350.json
     if force_live:
         print("[WARN] Live KOSDAQ 150 constituent fetch failed; falling back to data/stocks_350.json")
-        cached = _load_stocks_350_market("KOSDAQ150", 145, 150)
+        cached = _load_stocks_350_market("KOSDAQ150", 145)
         if cached:
             return cached
 
-    return items[:150]
+    return items
 
 def fetch_stock_ohlcv(ticker, candle_count=2600, start_date=None, end_date=None):
     """Fetch up to 10-year (2,600 trading days) daily candle data using Naver FChart XML and PyKRX fallback."""
-    clean_ticker = str(ticker).zfill(6) if str(ticker).isdigit() else str(ticker)
+    clean_ticker = normalize_stock_ticker(ticker)
     
     # Method 1: Naver FChart XML (Adjusted Prices - count=2600 ~ 10.4 years of trading days)
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
@@ -512,8 +531,8 @@ def build_10y_split_datasets(candle_count=2600):
     ensure_data_dir()
 
     print(f"[INFO] Fetching 10-Year constituent stock universes (target {candle_count} trading days)...")
-    kospi_items = get_kospi200_tickers()[:200]
-    kosdaq_items = get_kosdaq150_tickers()[:150]
+    kospi_items = get_kospi200_tickers()
+    kosdaq_items = get_kosdaq150_tickers()
     all_stocks = kospi_items + kosdaq_items
 
     print(f" -> Constituent universe: KOSPI 200 ({len(kospi_items)}), KOSDAQ 150 ({len(kosdaq_items)}) = Total {len(all_stocks)} stocks.")

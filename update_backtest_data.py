@@ -20,7 +20,9 @@ from data_loader import (
     calculate_full_indicators,
     get_kospi200_tickers,
     get_kosdaq150_tickers,
-    fetch_stock_ohlcv
+    fetch_stock_ohlcv,
+    is_stock_ticker,
+    normalize_stock_ticker
 )
 from regular_market_data import (
     fetch_naver_minute_regular_ohlcv,
@@ -56,7 +58,8 @@ def fetch_candles_and_indicators(ticker_or_symbol, sym_last_date="2026-01-01", c
     If a new date >= 2026-09-14 cannot be verified via Naver minute OR KRX official regular data,
     we stop before that date (never saving raw after-market-contaminated daily candles) and record a failure.
     """
-    clean_sym = str(ticker_or_symbol).zfill(6) if str(ticker_or_symbol).isdigit() else str(ticker_or_symbol)
+    clean_sym = normalize_stock_ticker(ticker_or_symbol)
+    is_tradable = is_stock_ticker(clean_sym)
     url = f"https://fchart.stock.naver.com/sise.nhn?symbol={clean_sym}&timeframe=day&count={candle_count}&requestType=0"
     failures = []
     try:
@@ -86,7 +89,7 @@ def fetch_candles_and_indicators(ticker_or_symbol, sym_last_date="2026-01-01", c
         # Identify new candidate dates that strictly require regular-market verification
         new_regular_dates = [
             r["Date"] for r in rows
-            if clean_sym.isdigit() and r["Date"] > sym_last_date and r["Date"] >= REGULAR_MARKET_CUTOFF
+            if is_tradable and r["Date"] > sym_last_date and r["Date"] >= REGULAR_MARKET_CUTOFF
         ]
 
         verified_regular_map = {}
@@ -128,7 +131,7 @@ def fetch_candles_and_indicators(ticker_or_symbol, sym_last_date="2026-01-01", c
             if r_date > sym_last_date:
                 if blocked_from_here:
                     continue
-                if clean_sym.isdigit() and r_date >= REGULAR_MARKET_CUTOFF:
+                if is_tradable and r_date >= REGULAR_MARKET_CUTOFF:
                     if r_date in verified_regular_map:
                         c_data = verified_regular_map[r_date]
                         r["시가"] = c_data["시가"]
@@ -323,8 +326,8 @@ def sync_current_year_chunk():
             pass
 
     print("[INFO] Checking LIVE index constituents (KOSPI 200 + KOSDAQ 150)...")
-    kospi_items = get_kospi200_tickers(force_live=True)[:200]
-    kosdaq_items = get_kosdaq150_tickers(force_live=True)[:150]
+    kospi_items = get_kospi200_tickers(force_live=True)
+    kosdaq_items = get_kosdaq150_tickers(force_live=True)
     all_target_stocks = kospi_items + kosdaq_items
     all_symbols = [s['ticker'] for s in all_target_stocks] + ["KOSPI", "KOSDAQ", "069500", "229200"]
     active_symbol_set = set(all_symbols)

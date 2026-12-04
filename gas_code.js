@@ -798,8 +798,12 @@ function extractYMD(val) {
 
 function normalizeTicker(t) {
   if (!t) return "";
-  const digits = String(t).replace(/[^0-9]/g, "");
-  return digits ? digits.padStart(6, "0") : String(t).trim();
+  const str = String(t).trim().toUpperCase();
+  if (/^[0-9A-Z]{6}$/.test(str) && /[A-Z]/.test(str)) {
+    return str;
+  }
+  const digits = str.replace(/[^0-9]/g, "");
+  return digits ? digits.padStart(6, "0") : str;
 }
 
 /**

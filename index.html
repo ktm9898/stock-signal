@@ -3038,26 +3038,22 @@
           localStorage.setItem(ACTIVE_STRATEGY_KEY, String(currentActiveStrategySlotIndex));
         }
         let latestMetricsData = allMetricsData;
-        if (allMetricsData.length > 200) {
+        if (allMetricsData.length > 0) {
           const latestDate = allMetricsData[allMetricsData.length - 1].Date || allMetricsData[allMetricsData.length - 1].date;
           if (latestDate) {
             const latestYMD = parseYMD(latestDate);
-            latestMetricsData = allMetricsData.filter(item => parseYMD(item.Date || item.date) === latestYMD);
-          }
-          if (latestMetricsData.length === 0) {
-            latestMetricsData = allMetricsData.slice(-200);
+            const sameDay = allMetricsData.filter(item => parseYMD(item.Date || item.date) === latestYMD);
+            if (sameDay.length > 0) latestMetricsData = sameDay;
           }
         }
 
         let latestKosdaqMetricsData = kosdaqMetricsData;
-        if (kosdaqMetricsData.length > 150) {
+        if (kosdaqMetricsData.length > 0) {
           const latestDate = kosdaqMetricsData[kosdaqMetricsData.length - 1].Date || kosdaqMetricsData[kosdaqMetricsData.length - 1].date;
           if (latestDate) {
             const latestYMD = parseYMD(latestDate);
-            latestKosdaqMetricsData = kosdaqMetricsData.filter(item => parseYMD(item.Date || item.date) === latestYMD);
-          }
-          if (latestKosdaqMetricsData.length === 0) {
-            latestKosdaqMetricsData = kosdaqMetricsData.slice(-150);
+            const sameDay = kosdaqMetricsData.filter(item => parseYMD(item.Date || item.date) === latestYMD);
+            if (sameDay.length > 0) latestKosdaqMetricsData = sameDay;
           }
         }
 
@@ -3364,7 +3360,10 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
 
     function formatTicker(t) {
       if (!t) return '-';
-      const str = String(t).trim();
+      const str = String(t).trim().toUpperCase();
+      if (/^[0-9A-Z]{6}$/.test(str) && /[A-Z]/.test(str)) {
+        return str;
+      }
       const digits = str.replace(/[^0-9]/g, '');
       if (digits.length > 0 && digits.length <= 6) {
         return digits.padStart(6, '0');
