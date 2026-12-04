@@ -8,6 +8,7 @@ import datetime
 import os
 import re
 import json
+import html
 import pandas as pd
 import numpy as np
 import requests
@@ -907,6 +908,154 @@ def check_and_trim_incomplete_candle(df):
 
     return df
 
+def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_signals, holdings_status, regular_warn_suffix=""):
+    """Send daily buy/sell signals and holdings average return summary via Telegram Bot API."""
+    bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+
+    if not bot_token or not chat_id:
+        print("[INFO] TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set. Skipping Telegram notification.")
+        return False
+
+    def esc(text):
+        return html.escape(str(text or ""))
+
+    def fmt_price(val):
+        try:
+            return f"{int(round(float(val))):,}원"
+        except (TypeError, ValueError):
+            return "-"
+
+    def fmt_pct(val):
+        try:
+            return f"{float(val):+.2f}%"
+        except (TypeError, ValueError):
+            return "0.00%"
+
+    lines = [f"📊 <b>[{esc(today_str)}] 일일 주식 시그널 리포트</b>"]
+    if active_slot and active_slot.get("name"):
+        lines.append(f"📌 전략: {esc(active_slot.get('name'))}")
+    lines.append("")
+
+    # 1. Buy Signals
+    lines.append(f"🟢 <b>매수 신호 ({len(real_buys)}건)</b>")
+    if real_buys:
+        for cand in real_buys:
+            rank = f"{cand['priority_rank']}위 " if cand.get("priority_rank") else ""
+            name = esc(cand.get("name", ""))
+            ticker = esc(cand.get("ticker", ""))
+            price = fmt_price(cand.get("close"))
+            stage = esc(cand.get("priority") or cand.get("stage") or "")
+            ai_prob = cand.get("ai_prob")
+            ai_part = f" | AI {ai_prob}점" if ai_prob is not None else ""
+            stage_part = f" | {stage}" if stage else ""
+            lines.append(f"• {rank}<b>{name}</b> ({ticker}) | {price}{ai_part}{stage_part}")
+    else:
+        lines.append("• 없음")
+    lines.append("")
+
+    # 2. Scale-in Buy Signals (only if any)
+    if scale_in_buys:
+        lines.append(f"🔵 <b>물타기 매수 ({len(scale_in_buys)}건)</b>")
+        for sc in scale_in_buys:
+            name = esc(sc.get("name", ""))
+            ticker = esc(sc.get("ticker", ""))
+            price = fmt_price(sc.get("currPrice"))
+            ret = fmt_pct(sc.get("returnRate"))
+            ai_prob = sc.get("ai_prob")
+            ai_part = f" | AI {ai_prob}점" if ai_prob is not None else ""
+            lines.append(f"• <b>{name}</b> ({ticker}) | {price} ({ret}){ai_part}")
+        lines.append("")
+
+    # 3. Sell Signals
+    lines.append(f"🔴 <b>매도 신호 ({len(sell_signals)}건)</b>")
+    if sell_signals:
+        for s in sell_signals:
+            name = esc(s.get("name", ""))
+            ticker = esc(s.get("ticker", ""))
+            price = fmt_price(s.get("currPrice"))
+            ret = fmt_pct(s.get("returnRate"))
+            level = esc(s.get("signalLevel", "매도"))
+            lines.append(f"• <b>{name}</b> ({ticker}) | {price} ({ret}) | {level}")
+    else:
+        lines.append("• 없음")
+    lines.append("")
+
+    # 4. Holdings Status & Average Return
+    lines.append(f"💼 <b>보유종목 현황 ({len(holdings_status)}종목)</b>")
+    if holdings_status:
+        valid_returns = []
+        for h in holdings_status:
+            try:
+                valid_returns.append(float(h.get("returnRate", 0.0)))
+            except (TypeError, ValueError):
+                pass
+        avg_ret = sum(valid_returns) / len(valid_returns) if valid_returns else 0.0
+        lines.append(f"• <b>평균 수익률: {avg_ret:+.2f}%</b>")
+
+        sorted_holdings = sorted(
+            holdings_status,
+            key=lambda x: float(x.get("returnRate", 0.0)) if x.get("returnRate") is not None else -9999.0,
+            reverse=True,
+        )
+        for h in sorted_holdings:
+            name = esc(h.get("name", ""))
+            ticker = esc(h.get("ticker", ""))
+            ret_val = float(h.get("returnRate", 0.0)) if h.get("returnRate") is not None else 0.0
+            icon = "🔺" if ret_val > 0 else ("🔹" if ret_val < 0 else "▫️")
+            price = fmt_price(h.get("currPrice"))
+            status_tag = f" [{esc(h.get('signalLevel'))}]" if h.get("isAlert") and h.get("signalLevel") else ""
+            lines.append(f"  {icon} {name} ({ticker}): <b>{ret_val:+.2f}%</b> ({price}){status_tag}")
+    else:
+        lines.append("• 보유종목 없음")
+
+    if regular_warn_suffix:
+        lines.append("")
+        lines.append(f"⚠️ {esc(regular_warn_suffix.lstrip(' |'))}")
+
+    full_text = "\n".join(lines)
+
+    # Split safely if message exceeds Telegram's 4096-character limit
+    chunks = []
+    current_chunk = []
+    current_len = 0
+    for line in full_text.split("\n"):
+        if current_len + len(line) + 1 > 3900 and current_chunk:
+            chunks.append("\n".join(current_chunk))
+            current_chunk = [line]
+            current_len = len(line)
+        else:
+            current_chunk.append(line)
+            current_len += len(line) + 1
+    if current_chunk:
+        chunks.append("\n".join(current_chunk))
+
+    api_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    all_ok = True
+    for idx, chunk in enumerate(chunks):
+        try:
+            res = requests.post(
+                api_url,
+                json={
+                    "chat_id": chat_id,
+                    "text": chunk,
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": True,
+                },
+                timeout=15,
+            )
+            if res.status_code == 200 and res.json().get("ok"):
+                print(f" -> Telegram report sent successfully (part {idx + 1}/{len(chunks)}).")
+            else:
+                all_ok = False
+                print(f"[WARN] Telegram API returned status {res.status_code}: {res.text[:200]}")
+        except Exception as e:
+            all_ok = False
+            print(f"[ERROR] Failed to send Telegram report: {e}")
+
+    return all_ok
+
+
 def post_to_google_sheets(url, action, data):
     """Post screening results to Google Apps Script Web App."""
     pin = os.environ.get("AUTH_PIN", "")
@@ -1485,5 +1634,17 @@ if __name__ == "__main__":
             print(" -> No sell alert signals detected for current holdings.")
     else:
         print("[WARN] GAS_WEBAPP_URL environment variable is not set.")
+
+    # 5. Send Daily Telegram Report
+    print("[5/5] Sending Daily Telegram Summary Report...")
+    send_telegram_report(
+        today_str=today_str,
+        active_slot=active_slot,
+        real_buys=real_buys,
+        scale_in_buys=scale_in_buys,
+        sell_signals=sell_signals,
+        holdings_status=holdings_status,
+        regular_warn_suffix=regular_warn_suffix,
+    )
 
     print("[INFO] Screener Execution Completed.")
