@@ -10,6 +10,8 @@ Updates data/history_2026_current.json with 100% indicator continuity.
 import os
 import sys
 import json
+import argparse
+import datetime
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 import requests
@@ -51,12 +53,31 @@ def _atomic_save_json(path, payload):
     os.rename(temp_path, path)
 
 
-def fetch_candles_and_indicators(ticker_or_symbol, sym_last_date="2026-01-01", candle_count=300):
+def get_kst_market_guard():
+    """
+    Determine KST date and whether today's regular market has settled.
+    Normal weekdays: settled at/after 15:35 KST.
+    CSAT Exam Day (2026-11-19): settled at/after 16:35 KST.
+    Returns (today_str, is_weekday, is_intraday_unsettled).
+    """
+    utc_now = datetime.datetime.now(datetime.timezone.utc)
+    kst_now = utc_now.astimezone(datetime.timezone(datetime.timedelta(hours=9)))
+    today_str = kst_now.strftime("%Y-%m-%d")
+    is_weekday = kst_now.weekday() < 5
+    close_hour = 16 if today_str == "2026-11-19" else 15
+    close_cutoff = kst_now.replace(hour=close_hour, minute=35, second=0, microsecond=0)
+    is_intraday_unsettled = is_weekday and (kst_now < close_cutoff)
+    return today_str, is_weekday, is_intraday_unsettled
+
+
+def fetch_candles_and_indicators(ticker_or_symbol, sym_last_date="2026-01-01", candle_count=300, blocked_from_date=None):
     """
     Fetch daily candles and strictly enforce verified regular-market OHLCV for any new date >= 2026-09-14.
     Returns (df_verified, failures_list).
     If a new date >= 2026-09-14 cannot be verified via Naver minute OR KRX official regular data,
     we stop before that date (never saving raw after-market-contaminated daily candles) and record a failure.
+    If blocked_from_date is set (e.g., weekday before 15:35 KST), candles on/after that date are excluded
+    so incomplete intraday prices are never written into the historical dataset.
     """
     clean_sym = normalize_stock_ticker(ticker_or_symbol)
     is_tradable = is_stock_ticker(clean_sym)
@@ -75,6 +96,8 @@ def fetch_candles_and_indicators(ticker_or_symbol, sym_last_date="2026-01-01", c
                 if len(parts) >= 6:
                     d_str, op, hp, lp, cp, vol = parts[:6]
                     date_formatted = f"{d_str[:4]}-{d_str[4:6]}-{d_str[6:8]}"
+                    if blocked_from_date and date_formatted >= blocked_from_date:
+                        continue
                     rows.append({
                         "Date": date_formatted,
                         "시가": float(op),
@@ -308,11 +331,18 @@ def write_failure_report(all_failures, ticker_name_map):
             print(f"[WARN] Could not write GITHUB_STEP_SUMMARY: {e}")
 
 
-def sync_current_year_chunk():
+def sync_current_year_chunk(refresh_from_date=None):
     """
     Incrementally sync data/history_2026_current.json with new daily candles.
     Automatically reflects live KOSPI 200 & KOSDAQ 150 constituent additions/removals.
     """
+    today_str, is_weekday, is_intraday_unsettled = get_kst_market_guard()
+    blocked_from_date = today_str if is_intraday_unsettled else None
+    if blocked_from_date:
+        print(f"[GUARD] Regular market has not settled yet ({today_str} before close cutoff KST). Skipping intraday candle >= {blocked_from_date}.")
+    elif is_weekday and not refresh_from_date:
+        # After market close on a weekday, allow refreshing today's row if an earlier run already wrote it
+        refresh_from_date = today_str
     # Load previous constituents for rebalance diff logging
     prev_tickers = set()
     prev_name_map = {}
@@ -386,13 +416,29 @@ def sync_current_year_chunk():
             del preloaded_data[k]
         print(f"[REBALANCE] Removed {len(stale_keys)} excluded symbol(s) from history_2026_current.json: {', '.join(stale_keys)}")
 
+    if refresh_from_date:
+        trimmed_syms = 0
+        for sym in list(preloaded_data.keys()):
+            orig_rows = preloaded_data.get(sym, [])
+            kept_rows = [r for r in orig_rows if str(r[0]) < refresh_from_date]
+            if len(kept_rows) != len(orig_rows):
+                preloaded_data[sym] = kept_rows
+                trimmed_syms += 1
+        if trimmed_syms > 0:
+            print(f"[INFO] Refreshing settled regular-market candles from {refresh_from_date} for {trimmed_syms} symbol(s)...")
+
     print(f"[INFO] Syncing daily candles across {len(all_symbols)} active symbols into 2026~current chunk...")
 
     def process_symbol(symbol):
         existing_rows = preloaded_data.get(symbol, [])
         sym_last_date = existing_rows[-1][0] if existing_rows else "2025-12-31"
 
-        df, sym_failures = fetch_candles_and_indicators(symbol, sym_last_date=sym_last_date, candle_count=300)
+        df, sym_failures = fetch_candles_and_indicators(
+            symbol,
+            sym_last_date=sym_last_date,
+            candle_count=300,
+            blocked_from_date=blocked_from_date
+        )
         if df is None or len(df) == 0:
             return symbol, sym_last_date, [], sym_failures
 
@@ -485,5 +531,13 @@ def recalculate_all_2026_indicators_300():
 
 
 if __name__ == "__main__":
-    sync_current_year_chunk()
+    parser = argparse.ArgumentParser(description="Incremental Backtest Dataset Updater")
+    parser.add_argument(
+        "--refresh-from",
+        dest="refresh_from",
+        default=None,
+        help="Re-fetch and overwrite candles on/after YYYY-MM-DD (e.g. 2026-12-04)"
+    )
+    args = parser.parse_args()
+    sync_current_year_chunk(refresh_from_date=args.refresh_from)
     recalculate_all_2026_indicators_300()
