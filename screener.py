@@ -956,57 +956,55 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
         except (TypeError, ValueError):
             return "0.00%"
 
-    lines = [f"📊 <b>[{esc(today_str)}] 일일 주식 시그널 리포트</b>"]
+    divider = "────────────────────"
+    lines = [f"<b>STOCK SIGNAL</b> · <code>{esc(today_str)}</code>"]
     if active_slot and active_slot.get("name"):
-        lines.append(f"📌 전략: {esc(active_slot.get('name'))}")
-    lines.append("")
+        lines.append(f"전략: {esc(active_slot.get('name'))}")
+    lines.append(divider)
 
-    # 1. Buy Signals
-    lines.append(f"🟢 <b>매수 신호 ({len(real_buys)}건)</b>")
-    if real_buys:
+    # 1. Signals Summary + Triggered Items Only (Minimal + Block Style)
+    lines.append(f"<b>매수 {len(real_buys)} · 물타기 {len(scale_in_buys)} · 매도 {len(sell_signals)}</b>")
+
+    has_any_signal = bool(real_buys or scale_in_buys or sell_signals)
+    if not has_any_signal:
+        lines.append("발생한 신규 신호 없음")
+    else:
         for cand in real_buys:
             rank = f"{cand['priority_rank']}위 " if cand.get("priority_rank") else ""
             name = esc(cand.get("name", ""))
             ticker = esc(cand.get("ticker", ""))
             price = fmt_price(cand.get("close"))
-            stage = esc(cand.get("priority") or cand.get("stage") or "")
             ai_prob = cand.get("ai_prob")
-            ai_part = f" | AI {ai_prob}점" if ai_prob is not None else ""
-            stage_part = f" | {stage}" if stage else ""
-            lines.append(f"• {rank}<b>{name}</b> ({ticker}) | {price}{ai_part}{stage_part}")
-    else:
-        lines.append("• 없음")
-    lines.append("")
+            ai_part = f" · AI {ai_prob}점" if ai_prob is not None else ""
+            lines.append("")
+            lines.append(f"<b>[매수] {rank}{name}</b> <code>{ticker}</code>")
+            lines.append(f"{price}{ai_part}")
 
-    # 2. Scale-in Buy Signals (only if any)
-    if scale_in_buys:
-        lines.append(f"🔵 <b>물타기 매수 ({len(scale_in_buys)}건)</b>")
         for sc in scale_in_buys:
             name = esc(sc.get("name", ""))
             ticker = esc(sc.get("ticker", ""))
             price = fmt_price(sc.get("currPrice"))
             ret = fmt_pct(sc.get("returnRate"))
             ai_prob = sc.get("ai_prob")
-            ai_part = f" | AI {ai_prob}점" if ai_prob is not None else ""
-            lines.append(f"• <b>{name}</b> ({ticker}) | {price} ({ret}){ai_part}")
-        lines.append("")
+            ai_part = f" · AI {ai_prob}점" if ai_prob is not None else ""
+            lines.append("")
+            lines.append(f"<b>[물타기] {name}</b> <code>{ticker}</code>")
+            lines.append(f"{price} ({ret}){ai_part}")
 
-    # 3. Sell Signals
-    lines.append(f"🔴 <b>매도 신호 ({len(sell_signals)}건)</b>")
-    if sell_signals:
         for s in sell_signals:
             name = esc(s.get("name", ""))
             ticker = esc(s.get("ticker", ""))
             price = fmt_price(s.get("currPrice"))
             ret = fmt_pct(s.get("returnRate"))
             level = esc(s.get("signalLevel", "매도"))
-            lines.append(f"• <b>{name}</b> ({ticker}) | {price} ({ret}) | {level}")
-    else:
-        lines.append("• 없음")
-    lines.append("")
+            lines.append("")
+            lines.append(f"<b>[매도] {name}</b> <code>{ticker}</code>")
+            lines.append(f"{price} ({ret}) · {level}")
 
-    # 4. Holdings Status & Average Return (Summary Only)
-    lines.append(f"💼 <b>보유종목 현황 ({len(holdings_status)}종목)</b>")
+    lines.append(divider)
+
+    # 2. Holdings Status & Average Return (Summary Only)
+    lines.append(f"<b>보유 현황</b> ({len(holdings_status)}종목)")
     if holdings_status:
         valid_returns = []
         for h in holdings_status:
@@ -1018,17 +1016,16 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
         gain_cnt = sum(1 for r in valid_returns if r > 0)
         loss_cnt = sum(1 for r in valid_returns if r < 0)
         flat_cnt = len(valid_returns) - gain_cnt - loss_cnt
-        count_summary = f"수익 {gain_cnt}종목 / 손실 {loss_cnt}종목"
+        count_summary = f"수익 {gain_cnt} / 손실 {loss_cnt}"
         if flat_cnt > 0:
-            count_summary += f" / 보합 {flat_cnt}종목"
-        lines.append(f"• <b>평균 수익률: {avg_ret:+.2f}%</b>")
-        lines.append(f"• {count_summary}")
+            count_summary += f" / 보합 {flat_cnt}"
+        lines.append(f"평균 <b><code>{avg_ret:+.2f}%</code></b> · {count_summary}")
     else:
-        lines.append("• 보유종목 없음")
+        lines.append("보유종목 없음")
 
     if regular_warn_suffix:
         lines.append("")
-        lines.append(f"⚠️ {esc(regular_warn_suffix.lstrip(' |'))}")
+        lines.append(f"<i>[주의] {esc(regular_warn_suffix.lstrip(' |⚠️'))}</i>")
 
     full_text = "\n".join(lines)
 
