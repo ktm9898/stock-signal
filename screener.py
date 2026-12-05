@@ -956,18 +956,16 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
         except (TypeError, ValueError):
             return "0.00%"
 
-    divider = "────────────────────"
-    lines = [f"<b>STOCK SIGNAL</b> · <code>{esc(today_str)}</code>"]
+    lines = [f"<b>StockSignal Daily</b> · {esc(today_str)}"]
     if active_slot and active_slot.get("name"):
-        lines.append(f"전략: {esc(active_slot.get('name'))}")
-    lines.append(divider)
+        lines.append(f"<code>{esc(active_slot.get('name'))}</code>")
+    lines.append("")
 
-    # 1. Signals Summary + Triggered Items Only (Minimal + Block Style)
-    lines.append(f"<b>매수 {len(real_buys)} · 물타기 {len(scale_in_buys)} · 매도 {len(sell_signals)}</b>")
-
+    # 1. Signals Block (Telegram blockquote)
+    signal_lines = [f"<b>매수 {len(real_buys)} · 물타기 {len(scale_in_buys)} · 매도 {len(sell_signals)}</b>"]
     has_any_signal = bool(real_buys or scale_in_buys or sell_signals)
     if not has_any_signal:
-        lines.append("발생한 신규 신호 없음")
+        signal_lines.append("발생한 신규 신호 없음")
     else:
         for cand in real_buys:
             rank = f"{cand['priority_rank']}위 " if cand.get("priority_rank") else ""
@@ -976,9 +974,9 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
             price = fmt_price(cand.get("close"))
             ai_prob = cand.get("ai_prob")
             ai_part = f" · AI {ai_prob}점" if ai_prob is not None else ""
-            lines.append("")
-            lines.append(f"<b>[매수] {rank}{name}</b> <code>{ticker}</code>")
-            lines.append(f"{price}{ai_part}")
+            signal_lines.append("")
+            signal_lines.append(f"<b>[매수] {rank}{name}</b> {ticker}")
+            signal_lines.append(f"{price}{ai_part}")
 
         for sc in scale_in_buys:
             name = esc(sc.get("name", ""))
@@ -987,9 +985,9 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
             ret = fmt_pct(sc.get("returnRate"))
             ai_prob = sc.get("ai_prob")
             ai_part = f" · AI {ai_prob}점" if ai_prob is not None else ""
-            lines.append("")
-            lines.append(f"<b>[물타기] {name}</b> <code>{ticker}</code>")
-            lines.append(f"{price} ({ret}){ai_part}")
+            signal_lines.append("")
+            signal_lines.append(f"<b>[물타기] {name}</b> {ticker}")
+            signal_lines.append(f"{price} ({ret}){ai_part}")
 
         for s in sell_signals:
             name = esc(s.get("name", ""))
@@ -997,14 +995,15 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
             price = fmt_price(s.get("currPrice"))
             ret = fmt_pct(s.get("returnRate"))
             level = esc(s.get("signalLevel", "매도"))
-            lines.append("")
-            lines.append(f"<b>[매도] {name}</b> <code>{ticker}</code>")
-            lines.append(f"{price} ({ret}) · {level}")
+            signal_lines.append("")
+            signal_lines.append(f"<b>[매도] {name}</b> {ticker}")
+            signal_lines.append(f"{price} ({ret}) · {level}")
 
-    lines.append(divider)
+    lines.append("<blockquote>" + "\n".join(signal_lines) + "</blockquote>")
+    lines.append("")
 
-    # 2. Holdings Status & Average Return (Summary Only)
-    lines.append(f"<b>보유 현황</b> ({len(holdings_status)}종목)")
+    # 2. Holdings Status Block (Telegram blockquote)
+    holdings_lines = [f"<b>보유종목 {len(holdings_status)}</b>"]
     if holdings_status:
         valid_returns = []
         for h in holdings_status:
@@ -1016,12 +1015,14 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
         gain_cnt = sum(1 for r in valid_returns if r > 0)
         loss_cnt = sum(1 for r in valid_returns if r < 0)
         flat_cnt = len(valid_returns) - gain_cnt - loss_cnt
-        count_summary = f"수익 {gain_cnt} / 손실 {loss_cnt}"
+        count_summary = f"수익 {gain_cnt} · 손실 {loss_cnt}"
         if flat_cnt > 0:
-            count_summary += f" / 보합 {flat_cnt}"
-        lines.append(f"평균 <b><code>{avg_ret:+.2f}%</code></b> · {count_summary}")
+            count_summary += f" · 보합 {flat_cnt}"
+        holdings_lines.append(f"평균 수익률 <b>{avg_ret:+.2f}%</b> ({count_summary})")
     else:
-        lines.append("보유종목 없음")
+        holdings_lines.append("보유종목 없음")
+
+    lines.append("<blockquote>" + "\n".join(holdings_lines) + "</blockquote>")
 
     if regular_warn_suffix:
         lines.append("")
