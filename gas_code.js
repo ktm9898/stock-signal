@@ -519,27 +519,11 @@ function doPost(e) {
         const headers = lastRow >= 1 && lastCol >= 1 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
         const tickerColIdx = headers.indexOf("Ticker") >= 0 ? headers.indexOf("Ticker") : 1;
         const dateColIdx = headers.indexOf("Date") >= 0 ? headers.indexOf("Date") : 0;
-        const buyPriceColIdx = headers.indexOf("BuyPrice") >= 0 ? headers.indexOf("BuyPrice") : 3;
         const priceColIdx = headers.indexOf("CurrPrice") >= 0 ? headers.indexOf("CurrPrice") : 4;
         const existingData = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, lastCol).getValues() : [];
-
-        // Map active holdings' DateAdded so re-bought positions in a new cycle can trigger a fresh sell alert
-        const holdingsSheet = ss.getSheetByName("User_Holdings");
-        const holdingDateAddedMap = new Map();
-        if (holdingsSheet && holdingsSheet.getLastRow() > 1) {
-          const hRows = holdingsSheet.getRange(2, 1, holdingsSheet.getLastRow() - 1, 2).getValues();
-          hRows.forEach(hr => {
-            const hDate = extractYMD(hr[0]);
-            const hTk = normalizeTicker(hr[1]);
-            if (hTk) holdingDateAddedMap.set(hTk, hDate);
-          });
-        }
         
         data.signals.forEach(s => {
           const tickerStr = normalizeTicker(s.ticker);
-          const holdingAddedYMD = holdingDateAddedMap.get(tickerStr) || "";
-          const cleanSBuyPrice = Number(String(s.buyPrice !== undefined ? s.buyPrice : "").replace(/[^0-9.-]/g, ""));
-          const cleanSPrice = Number(String(s.currPrice !== undefined ? s.currPrice : "").replace(/[^0-9.-]/g, ""));
           let exists = false;
           for (let i = existingData.length - 1; i >= 0; i--) {
             const rowTickerStr = normalizeTicker(existingData[i][tickerColIdx]);
@@ -552,17 +536,11 @@ function doPost(e) {
               }
               // 2) Cross-day identical price check (주말/휴일/장전 동일 캔들 상태 완벽 보존)
               const cleanRowPrice = Number(String(existingData[i][priceColIdx] !== undefined ? existingData[i][priceColIdx] : "").replace(/[^0-9.-]/g, ""));
+              const cleanSPrice = Number(String(s.currPrice !== undefined ? s.currPrice : "").replace(/[^0-9.-]/g, ""));
+              
               if (!isNaN(cleanRowPrice) && !isNaN(cleanSPrice) && cleanRowPrice > 0 && cleanRowPrice === cleanSPrice) {
                 exists = true;
                 break;
-              }
-              // 3) Same holding cycle check (동일 매수가 & 편입일 이후 이미 최초 매도신호 기록됨 -> 중복 추가 방지)
-              const cleanRowBuyPrice = Number(String(existingData[i][buyPriceColIdx] !== undefined ? existingData[i][buyPriceColIdx] : "").replace(/[^0-9.-]/g, ""));
-              if (!isNaN(cleanRowBuyPrice) && !isNaN(cleanSBuyPrice) && cleanRowBuyPrice > 0 && cleanRowBuyPrice === cleanSBuyPrice) {
-                if (!holdingAddedYMD || !rowYMD || rowYMD >= holdingAddedYMD) {
-                  exists = true;
-                  break;
-                }
               }
             }
           }

@@ -2644,14 +2644,9 @@
       });
 
       // Combine official sellSignalsData (from Google Sheets) + real-time evaluated sell triggers
-      // Keep the FIRST sell signal within the same holding cycle (same BuyPrice)
       const combinedSellMap = new Map();
       (sellSignalsData || []).forEach(item => {
         const tk = formatTicker(item.Ticker || item.ticker || item.code);
-        const prev = combinedSellMap.get(tk);
-        if (prev && Number(prev.BuyPrice || prev.buyPrice || 0) === Number(item.BuyPrice || item.buyPrice || 0)) {
-          return;
-        }
         combinedSellMap.set(tk, item);
       });
       evaluatedSellSignals.forEach(item => {
