@@ -932,6 +932,171 @@ def check_and_trim_incomplete_candle(df):
 
     return df
 
+def _extract_ymd(val, default_year=""):
+    """Extract YYYYMMDD string from date/timestamp values (mirrors GAS extractYMD)."""
+    if val is None or val == "":
+        return ""
+    s = str(val).strip()
+    if not s:
+        return ""
+    m = re.search(r'(\d{4})[^\d]+(\d{1,2})[^\d]+(\d{1,2})', s)
+    if m:
+        return f"{m.group(1)}{m.group(2).zfill(2)}{m.group(3).zfill(2)}"
+    m_compact = re.match(r'^(\d{8})', re.sub(r'[^0-9]', '', s))
+    if m_compact and len(re.sub(r'[^0-9]', '', s)) >= 8:
+        return m_compact.group(1)
+    m_short = re.match(r'^(\d{1,2})[^\d]+(\d{1,2})', s)
+    if m_short and default_year:
+        return f"{default_year}{m_short.group(1).zfill(2)}{m_short.group(2).zfill(2)}"
+    return ""
+
+
+def _clean_float(val):
+    """Parse numeric string/value into float, returning None if invalid."""
+    if val is None or val == "":
+        return None
+    if isinstance(val, (int, float, np.integer, np.floating)):
+        f = float(val)
+        return None if (np.isnan(f) or np.isinf(f)) else f
+    cleaned = re.sub(r'[^0-9.-]', '', str(val))
+    if not cleaned:
+        return None
+    try:
+        f = float(cleaned)
+        return None if (np.isnan(f) or np.isinf(f)) else f
+    except ValueError:
+        return None
+
+
+def _norm_sheet_ticker(raw_val):
+    if isinstance(raw_val, float) and raw_val.is_integer():
+        raw_val = int(raw_val)
+    return normalize_stock_ticker(raw_val)
+
+
+def filter_duplicate_telegram_signals(gas_url, auth_pin, today_ymd, holdings_list, real_buys, scale_in_buys, sell_signals):
+    """
+    Filter out buy / scale-in / sell signals already recorded in Google Sheets
+    using the exact same deduplication rules as GAS (Buy_Candidates & Sell_Signals),
+    so Telegram reports match the deduplicated sheet/UI state (including weekends/holidays).
+    Must be called BEFORE post_to_google_sheets appends today's new rows.
+    """
+    if not gas_url or (not real_buys and not scale_in_buys and not sell_signals):
+        return real_buys, scale_in_buys, sell_signals
+
+    default_year = today_ymd[:4] if len(today_ymd) >= 4 else ""
+
+    # Map currently active holdings' DateAdded by normalized ticker
+    holding_date_added_map = {}
+    for h in (holdings_list or []):
+        h_tk = _norm_sheet_ticker(h.get("Ticker") or h.get("ticker") or h.get("code") or "")
+        h_date = _extract_ymd(
+            h.get("DateAdded") or h.get("dateAdded") or h.get("Date") or h.get("date") or "",
+            default_year=default_year,
+        )
+        if h_tk:
+            holding_date_added_map[h_tk] = h_date
+
+    filtered_real_buys = list(real_buys)
+    filtered_scale_in_buys = list(scale_in_buys)
+    filtered_sell_signals = list(sell_signals)
+
+    # 1. Deduplicate Buy & Scale-In signals against existing Buy_Candidates sheet rows
+    if real_buys or scale_in_buys:
+        try:
+            buy_url = f"{gas_url}?action=buy"
+            if auth_pin:
+                buy_url += f"&pin={auth_pin}"
+            resp = requests.get(buy_url, timeout=15)
+            if resp.status_code == 200 and resp.json().get("success"):
+                existing_buy_rows = resp.json().get("buyCandidates", []) or []
+
+                def is_dup_buy(cand, is_scale_in):
+                    cand_tk = _norm_sheet_ticker(cand.get("ticker") or "")
+                    cand_close = _clean_float(cand.get("currPrice") if is_scale_in else cand.get("close"))
+                    raw_vr = cand.get("volume_ratio") if cand.get("volume_ratio") is not None else cand.get("VolumeRatio")
+                    cand_vr = _clean_float(raw_vr)
+
+                    for row in reversed(existing_buy_rows):
+                        row_tk = _norm_sheet_ticker(row.get("Ticker") or row.get("ticker") or "")
+                        if row_tk != cand_tk:
+                            continue
+                        row_stage = str(row.get("Stage") or row.get("stage") or row.get("priority") or "")
+                        row_ymd = _extract_ymd(row.get("Date") or row.get("date") or "", default_year=default_year)
+
+                        # Scale-in: deduplicate if already recorded during current holding cycle
+                        if is_scale_in and "물타기" in row_stage:
+                            cur_holding_date = holding_date_added_map.get(cand_tk, "")
+                            if not cur_holding_date or not row_ymd or row_ymd >= cur_holding_date:
+                                return True
+
+                        # 1) Same-day duplication check
+                        if row_ymd and today_ymd and row_ymd == today_ymd:
+                            return True
+
+                        # 2) Cross-day identical candle check (weekend/holiday unupdated candle)
+                        row_close = _clean_float(row.get("ClosePrice") if row.get("ClosePrice") is not None else row.get("close"))
+                        row_vr = _clean_float(row.get("VolumeRatio") if row.get("VolumeRatio") is not None else row.get("volume_ratio"))
+                        is_same_close = (row_close is not None and cand_close is not None and row_close > 0 and abs(row_close - cand_close) < 1e-6)
+                        is_same_vr = (row_vr is not None and cand_vr is not None and abs(row_vr - cand_vr) < 0.1)
+                        if is_same_close and is_same_vr:
+                            return True
+                    return False
+
+                filtered_real_buys = [c for c in real_buys if not is_dup_buy(c, is_scale_in=False)]
+                filtered_scale_in_buys = [sc for sc in scale_in_buys if not is_dup_buy(sc, is_scale_in=True)]
+
+                skipped_buys = len(real_buys) - len(filtered_real_buys)
+                skipped_scale = len(scale_in_buys) - len(filtered_scale_in_buys)
+                if skipped_buys or skipped_scale:
+                    print(f" -> Telegram dedup (Buy_Candidates): skipped {skipped_buys} buy, {skipped_scale} scale-in duplicate(s).")
+            else:
+                print(f"[WARN] Could not fetch existing Buy_Candidates for Telegram dedup (HTTP {resp.status_code}).")
+        except Exception as e:
+            print(f"[WARN] Failed Telegram buy/scale-in dedup check: {e}")
+
+    # 2. Deduplicate Sell signals against existing Sell_Signals sheet rows
+    if sell_signals:
+        try:
+            sell_url = f"{gas_url}?action=sell"
+            if auth_pin:
+                sell_url += f"&pin={auth_pin}"
+            resp = requests.get(sell_url, timeout=15)
+            if resp.status_code == 200 and resp.json().get("success"):
+                existing_sell_rows = resp.json().get("sellSignals", []) or []
+
+                def is_dup_sell(sig):
+                    sig_tk = _norm_sheet_ticker(sig.get("ticker") or "")
+                    sig_price = _clean_float(sig.get("currPrice"))
+
+                    for row in reversed(existing_sell_rows):
+                        row_tk = _norm_sheet_ticker(row.get("Ticker") or row.get("ticker") or "")
+                        if row_tk != sig_tk:
+                            continue
+                        row_ymd = _extract_ymd(row.get("Date") or row.get("date") or "", default_year=default_year)
+
+                        # 1) Same-day duplication check
+                        if row_ymd and today_ymd and row_ymd == today_ymd:
+                            return True
+
+                        # 2) Cross-day identical price check (weekend/holiday unupdated candle)
+                        row_price = _clean_float(row.get("CurrPrice") if row.get("CurrPrice") is not None else row.get("currPrice"))
+                        if row_price is not None and sig_price is not None and row_price > 0 and abs(row_price - sig_price) < 1e-6:
+                            return True
+                    return False
+
+                filtered_sell_signals = [s for s in sell_signals if not is_dup_sell(s)]
+                skipped_sells = len(sell_signals) - len(filtered_sell_signals)
+                if skipped_sells:
+                    print(f" -> Telegram dedup (Sell_Signals): skipped {skipped_sells} sell duplicate(s).")
+            else:
+                print(f"[WARN] Could not fetch existing Sell_Signals for Telegram dedup (HTTP {resp.status_code}).")
+        except Exception as e:
+            print(f"[WARN] Failed Telegram sell dedup check: {e}")
+
+    return filtered_real_buys, filtered_scale_in_buys, filtered_sell_signals
+
+
 def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_signals, holdings_status, regular_warn_suffix=""):
     """Send daily buy/sell signals and holdings average return summary via Telegram Bot API."""
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -1612,6 +1777,18 @@ if __name__ == "__main__":
             "details": sc["details"]
         })
 
+    # Deduplicate signals for Telegram against existing Google Sheets rows BEFORE appending today's rows
+    today_ymd = kst_now.strftime("%Y%m%d")
+    tg_real_buys, tg_scale_in_buys, tg_sell_signals = filter_duplicate_telegram_signals(
+        gas_url=gas_url,
+        auth_pin=auth_pin,
+        today_ymd=today_ymd,
+        holdings_list=holdings_list,
+        real_buys=real_buys,
+        scale_in_buys=scale_in_buys,
+        sell_signals=sell_signals,
+    )
+
     # 4. Post to Google Sheets API
     missing_reg_list = sorted(_MISSING_REGULAR_TICKERS)
     regular_warn_suffix = ""
@@ -1655,9 +1832,9 @@ if __name__ == "__main__":
     send_telegram_report(
         today_str=today_str,
         active_slot=active_slot,
-        real_buys=real_buys,
-        scale_in_buys=scale_in_buys,
-        sell_signals=sell_signals,
+        real_buys=tg_real_buys,
+        scale_in_buys=tg_scale_in_buys,
+        sell_signals=tg_sell_signals,
         holdings_status=holdings_status,
         regular_warn_suffix=regular_warn_suffix,
     )
