@@ -115,11 +115,6 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "010120",
-    "name": "LS ELECTRIC",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "316140",
     "name": "우리금융지주",
     "market": "KOSPI200"
@@ -130,18 +125,23 @@
     "market": "KOSPI200"
   },
   {
+    "ticker": "010120",
+    "name": "LS ELECTRIC",
+    "market": "KOSPI200"
+  },
+  {
     "ticker": "138040",
     "name": "메리츠금융지주",
     "market": "KOSPI200"
   },
   {
-    "ticker": "010130",
-    "name": "고려아연",
+    "ticker": "005490",
+    "name": "POSCO홀딩스",
     "market": "KOSPI200"
   },
   {
-    "ticker": "005490",
-    "name": "POSCO홀딩스",
+    "ticker": "010130",
+    "name": "고려아연",
     "market": "KOSPI200"
   },
   {
@@ -200,6 +200,11 @@
     "market": "KOSPI200"
   },
   {
+    "ticker": "024110",
+    "name": "기업은행",
+    "market": "KOSPI200"
+  },
+  {
     "ticker": "017670",
     "name": "SK텔레콤",
     "market": "KOSPI200"
@@ -207,11 +212,6 @@
   {
     "ticker": "003670",
     "name": "포스코퓨처엠",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "024110",
-    "name": "기업은행",
     "market": "KOSPI200"
   },
   {
@@ -225,23 +225,23 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "006800",
-    "name": "미래에셋증권",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "035720",
     "name": "카카오",
     "market": "KOSPI200"
   },
   {
-    "ticker": "028050",
-    "name": "삼성E&A",
+    "ticker": "010140",
+    "name": "삼성중공업",
     "market": "KOSPI200"
   },
   {
-    "ticker": "010140",
-    "name": "삼성중공업",
+    "ticker": "006800",
+    "name": "미래에셋증권",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "028050",
+    "name": "삼성E&A",
     "market": "KOSPI200"
   },
   {
@@ -300,11 +300,6 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "079550",
-    "name": "LIG디펜스앤에어로스페이스",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "0126Z0",
     "name": "삼성에피스홀딩스",
     "market": "KOSPI200"
@@ -315,8 +310,13 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "000150",
-    "name": "두산",
+    "ticker": "079550",
+    "name": "LIG디펜스앤에어로스페이스",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "259960",
+    "name": "크래프톤",
     "market": "KOSPI200"
   },
   {
@@ -330,18 +330,18 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "443060",
-    "name": "HD현대마린솔루션",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "259960",
-    "name": "크래프톤",
+    "ticker": "000150",
+    "name": "두산",
     "market": "KOSPI200"
   },
   {
     "ticker": "071050",
     "name": "한국금융지주",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "443060",
+    "name": "HD현대마린솔루션",
     "market": "KOSPI200"
   },
   {
@@ -440,8 +440,18 @@
     "market": "KOSPI200"
   },
   {
+    "ticker": "047040",
+    "name": "대우건설",
+    "market": "KOSPI200"
+  },
+  {
     "ticker": "000880",
     "name": "한화",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "271560",
+    "name": "오리온",
     "market": "KOSPI200"
   },
   {
@@ -450,23 +460,18 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "047040",
-    "name": "대우건설",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "175330",
     "name": "JB금융지주",
     "market": "KOSPI200"
   },
   {
-    "ticker": "001440",
-    "name": "대한전선",
+    "ticker": "012750",
+    "name": "에스원",
     "market": "KOSPI200"
   },
   {
-    "ticker": "271560",
-    "name": "오리온",
+    "ticker": "001440",
+    "name": "대한전선",
     "market": "KOSPI200"
   },
   {
@@ -485,8 +490,13 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "012750",
-    "name": "에스원",
+    "ticker": "008930",
+    "name": "한미사이언스",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "267270",
+    "name": "HD건설기계",
     "market": "KOSPI200"
   },
   {
@@ -495,13 +505,13 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "008930",
-    "name": "한미사이언스",
+    "ticker": "004020",
+    "name": "현대제철",
     "market": "KOSPI200"
   },
   {
-    "ticker": "267270",
-    "name": "HD건설기계",
+    "ticker": "192820",
+    "name": "코스맥스",
     "market": "KOSPI200"
   },
   {
@@ -525,23 +535,13 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "192820",
-    "name": "코스맥스",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "022100",
     "name": "포스코DX",
     "market": "KOSPI200"
   },
   {
-    "ticker": "004020",
-    "name": "현대제철",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "010060",
-    "name": "OCI홀딩스",
+    "ticker": "009420",
+    "name": "한올바이오파마",
     "market": "KOSPI200"
   },
   {
@@ -575,8 +575,8 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "009420",
-    "name": "한올바이오파마",
+    "ticker": "302440",
+    "name": "SK바이오사이언스",
     "market": "KOSPI200"
   },
   {
@@ -590,33 +590,8 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "302440",
-    "name": "SK바이오사이언스",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "035250",
-    "name": "강원랜드",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "052690",
-    "name": "한전기술",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "066970",
-    "name": "엘앤에프",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "097950",
-    "name": "CJ제일제당",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "026960",
-    "name": "동서",
+    "ticker": "010060",
+    "name": "OCI홀딩스",
     "market": "KOSPI200"
   },
   {
@@ -625,8 +600,48 @@
     "market": "KOSPI200"
   },
   {
+    "ticker": "052690",
+    "name": "한전기술",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "026960",
+    "name": "동서",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "097950",
+    "name": "CJ제일제당",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "139130",
+    "name": "iM금융지주",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "066970",
+    "name": "엘앤에프",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "035250",
+    "name": "강원랜드",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "457190",
+    "name": "이수스페셜티케미컬",
+    "market": "KOSPI200"
+  },
+  {
     "ticker": "383220",
     "name": "F&F",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "023530",
+    "name": "롯데쇼핑",
     "market": "KOSPI200"
   },
   {
@@ -670,23 +685,23 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "139130",
-    "name": "iM금융지주",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "082740",
     "name": "한화엔진",
     "market": "KOSPI200"
   },
   {
-    "ticker": "457190",
-    "name": "이수스페셜티케미컬",
+    "ticker": "009970",
+    "name": "영원무역홀딩스",
     "market": "KOSPI200"
   },
   {
-    "ticker": "023530",
-    "name": "롯데쇼핑",
+    "ticker": "004370",
+    "name": "농심",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "014680",
+    "name": "한솔케미칼",
     "market": "KOSPI200"
   },
   {
@@ -705,18 +720,8 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "139480",
-    "name": "이마트",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "011170",
-    "name": "롯데케미칼",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "004370",
-    "name": "농심",
+    "ticker": "030000",
+    "name": "제일기획",
     "market": "KOSPI200"
   },
   {
@@ -725,33 +730,28 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "069960",
-    "name": "현대백화점",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "030000",
-    "name": "제일기획",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "009970",
-    "name": "영원무역홀딩스",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "450080",
     "name": "에코프로머티",
     "market": "KOSPI200"
   },
   {
-    "ticker": "014680",
-    "name": "한솔케미칼",
+    "ticker": "011170",
+    "name": "롯데케미칼",
     "market": "KOSPI200"
   },
   {
     "ticker": "081660",
     "name": "미스토홀딩스",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "069960",
+    "name": "현대백화점",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "139480",
+    "name": "이마트",
     "market": "KOSPI200"
   },
   {
@@ -777,6 +777,11 @@
   {
     "ticker": "008770",
     "name": "호텔신라",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "011210",
+    "name": "현대위아",
     "market": "KOSPI200"
   },
   {
@@ -810,16 +815,6 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "001430",
-    "name": "세아베스틸지주",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "011210",
-    "name": "현대위아",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "007310",
     "name": "오뚜기",
     "market": "KOSPI200"
@@ -827,6 +822,16 @@
   {
     "ticker": "069620",
     "name": "대웅제약",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "298020",
+    "name": "효성티앤씨",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "001430",
+    "name": "세아베스틸지주",
     "market": "KOSPI200"
   },
   {
@@ -865,23 +870,13 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "298020",
-    "name": "효성티앤씨",
+    "ticker": "005300",
+    "name": "롯데칠성",
     "market": "KOSPI200"
   },
   {
     "ticker": "000080",
     "name": "하이트진로",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "009240",
-    "name": "한샘",
-    "market": "KOSPI200"
-  },
-  {
-    "ticker": "005300",
-    "name": "롯데칠성",
     "market": "KOSPI200"
   },
   {
@@ -940,6 +935,11 @@
     "market": "KOSPI200"
   },
   {
+    "ticker": "009240",
+    "name": "한샘",
+    "market": "KOSPI200"
+  },
+  {
     "ticker": "014820",
     "name": "동원시스템즈",
     "market": "KOSPI200"
@@ -960,11 +960,6 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "005420",
-    "name": "코스모화학",
-    "market": "KOSPI200"
-  },
-  {
     "ticker": "002030",
     "name": "아세아",
     "market": "KOSPI200"
@@ -980,13 +975,13 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "008730",
-    "name": "율촌화학",
+    "ticker": "456040",
+    "name": "OCI",
     "market": "KOSPI200"
   },
   {
-    "ticker": "001680",
-    "name": "대상",
+    "ticker": "008730",
+    "name": "율촌화학",
     "market": "KOSPI200"
   },
   {
@@ -1000,8 +995,13 @@
     "market": "KOSPI200"
   },
   {
-    "ticker": "456040",
-    "name": "OCI",
+    "ticker": "005420",
+    "name": "코스모화학",
+    "market": "KOSPI200"
+  },
+  {
+    "ticker": "001680",
+    "name": "대상",
     "market": "KOSPI200"
   },
   {
@@ -1015,13 +1015,13 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "247540",
-    "name": "에코프로비엠",
+    "ticker": "086520",
+    "name": "에코프로",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "086520",
-    "name": "에코프로",
+    "ticker": "247540",
+    "name": "에코프로비엠",
     "market": "KOSDAQ150"
   },
   {
@@ -1080,13 +1080,13 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "298380",
-    "name": "에이비엘바이오",
+    "ticker": "214450",
+    "name": "파마리서치",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "214450",
-    "name": "파마리서치",
+    "ticker": "298380",
+    "name": "에이비엘바이오",
     "market": "KOSDAQ150"
   },
   {
@@ -1095,8 +1095,8 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "226950",
-    "name": "올릭스",
+    "ticker": "145020",
+    "name": "휴젤",
     "market": "KOSDAQ150"
   },
   {
@@ -1105,8 +1105,8 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "145020",
-    "name": "휴젤",
+    "ticker": "226950",
+    "name": "올릭스",
     "market": "KOSDAQ150"
   },
   {
@@ -1117,6 +1117,11 @@
   {
     "ticker": "030530",
     "name": "원익홀딩스",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "053800",
+    "name": "안랩",
     "market": "KOSDAQ150"
   },
   {
@@ -1135,6 +1140,11 @@
     "market": "KOSDAQ150"
   },
   {
+    "ticker": "263750",
+    "name": "펄어비스",
+    "market": "KOSDAQ150"
+  },
+  {
     "ticker": "257720",
     "name": "실리콘투",
     "market": "KOSDAQ150"
@@ -1142,16 +1152,6 @@
   {
     "ticker": "087010",
     "name": "펩트론",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "263750",
-    "name": "펄어비스",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "053800",
-    "name": "안랩",
     "market": "KOSDAQ150"
   },
   {
@@ -1170,11 +1170,6 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "347850",
-    "name": "디앤디파마텍",
-    "market": "KOSDAQ150"
-  },
-  {
     "ticker": "178320",
     "name": "서진시스템",
     "market": "KOSDAQ150"
@@ -1190,6 +1185,16 @@
     "market": "KOSDAQ150"
   },
   {
+    "ticker": "347850",
+    "name": "디앤디파마텍",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "080220",
+    "name": "제주반도체",
+    "market": "KOSDAQ150"
+  },
+  {
     "ticker": "131290",
     "name": "티에스이",
     "market": "KOSDAQ150"
@@ -1200,18 +1205,8 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "080220",
-    "name": "제주반도체",
-    "market": "KOSDAQ150"
-  },
-  {
     "ticker": "218410",
     "name": "RFHIC",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "035900",
-    "name": "JYP Ent.",
     "market": "KOSDAQ150"
   },
   {
@@ -1225,18 +1220,23 @@
     "market": "KOSDAQ150"
   },
   {
+    "ticker": "035900",
+    "name": "JYP Ent.",
+    "market": "KOSDAQ150"
+  },
+  {
     "ticker": "098460",
     "name": "고영",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "078600",
-    "name": "대주전자재료",
+    "ticker": "067310",
+    "name": "하나마이크론",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "067310",
-    "name": "하나마이크론",
+    "ticker": "078600",
+    "name": "대주전자재료",
     "market": "KOSDAQ150"
   },
   {
@@ -1250,13 +1250,18 @@
     "market": "KOSDAQ150"
   },
   {
+    "ticker": "214150",
+    "name": "클래시스",
+    "market": "KOSDAQ150"
+  },
+  {
     "ticker": "323280",
     "name": "태성",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "214150",
-    "name": "클래시스",
+    "ticker": "003380",
+    "name": "하림지주",
     "market": "KOSDAQ150"
   },
   {
@@ -1270,23 +1275,8 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "003380",
-    "name": "하림지주",
-    "market": "KOSDAQ150"
-  },
-  {
     "ticker": "140860",
     "name": "파크시스템스",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "131970",
-    "name": "두산테스나",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "007390",
-    "name": "네이처셀",
     "market": "KOSDAQ150"
   },
   {
@@ -1295,8 +1285,8 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "290650",
-    "name": "엘앤씨바이오",
+    "ticker": "131970",
+    "name": "두산테스나",
     "market": "KOSDAQ150"
   },
   {
@@ -1305,8 +1295,13 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "089030",
-    "name": "테크윙",
+    "ticker": "007390",
+    "name": "네이처셀",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "290650",
+    "name": "엘앤씨바이오",
     "market": "KOSDAQ150"
   },
   {
@@ -1315,18 +1310,23 @@
     "market": "KOSDAQ150"
   },
   {
+    "ticker": "089030",
+    "name": "테크윙",
+    "market": "KOSDAQ150"
+  },
+  {
     "ticker": "241710",
     "name": "코스메카코리아",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "328130",
-    "name": "루닛",
+    "ticker": "039200",
+    "name": "오스코텍",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "039200",
-    "name": "오스코텍",
+    "ticker": "328130",
+    "name": "루닛",
     "market": "KOSDAQ150"
   },
   {
@@ -1340,8 +1340,13 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "035760",
-    "name": "CJ ENM",
+    "ticker": "195940",
+    "name": "HK이노엔",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "065350",
+    "name": "신성델타테크",
     "market": "KOSDAQ150"
   },
   {
@@ -1350,13 +1355,8 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "195940",
-    "name": "HK이노엔",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "065350",
-    "name": "신성델타테크",
+    "ticker": "035760",
+    "name": "CJ ENM",
     "market": "KOSDAQ150"
   },
   {
@@ -1375,23 +1375,18 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "100790",
-    "name": "미래에셋벤처투자",
-    "market": "KOSDAQ150"
-  },
-  {
     "ticker": "082920",
     "name": "비츠로셀",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "251970",
-    "name": "펌텍코리아",
+    "ticker": "100790",
+    "name": "미래에셋벤처투자",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "204270",
-    "name": "제이앤티씨",
+    "ticker": "251970",
+    "name": "펌텍코리아",
     "market": "KOSDAQ150"
   },
   {
@@ -1405,6 +1400,11 @@
     "market": "KOSDAQ150"
   },
   {
+    "ticker": "204270",
+    "name": "제이앤티씨",
+    "market": "KOSDAQ150"
+  },
+  {
     "ticker": "122870",
     "name": "와이지엔터테인먼트",
     "market": "KOSDAQ150"
@@ -1415,18 +1415,13 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "099320",
-    "name": "쎄트렉아이",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "166090",
-    "name": "하나머티리얼즈",
-    "market": "KOSDAQ150"
-  },
-  {
     "ticker": "090710",
     "name": "휴림로봇",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "099320",
+    "name": "쎄트렉아이",
     "market": "KOSDAQ150"
   },
   {
@@ -1435,13 +1430,13 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "183300",
-    "name": "코미코",
+    "ticker": "166090",
+    "name": "하나머티리얼즈",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "171090",
-    "name": "선익시스템",
+    "ticker": "183300",
+    "name": "코미코",
     "market": "KOSDAQ150"
   },
   {
@@ -1455,13 +1450,18 @@
     "market": "KOSDAQ150"
   },
   {
+    "ticker": "171090",
+    "name": "선익시스템",
+    "market": "KOSDAQ150"
+  },
+  {
     "ticker": "466100",
     "name": "클로봇",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "417200",
-    "name": "LS머트리얼즈",
+    "ticker": "388720",
+    "name": "유일로보틱스",
     "market": "KOSDAQ150"
   },
   {
@@ -1475,6 +1475,16 @@
     "market": "KOSDAQ150"
   },
   {
+    "ticker": "417200",
+    "name": "LS머트리얼즈",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "074600",
+    "name": "원익QnC",
+    "market": "KOSDAQ150"
+  },
+  {
     "ticker": "036830",
     "name": "솔브레인홀딩스",
     "market": "KOSDAQ150"
@@ -1482,16 +1492,6 @@
   {
     "ticker": "445680",
     "name": "큐리옥스바이오시스템즈",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "388720",
-    "name": "유일로보틱스",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "074600",
-    "name": "원익QnC",
     "market": "KOSDAQ150"
   },
   {
@@ -1505,23 +1505,13 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "090360",
-    "name": "로보스타",
-    "market": "KOSDAQ150"
-  },
-  {
     "ticker": "033100",
     "name": "제룡전기",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "006730",
-    "name": "서부T&D",
-    "market": "KOSDAQ150"
-  },
-  {
-    "ticker": "358570",
-    "name": "지아이이노베이션",
+    "ticker": "090360",
+    "name": "로보스타",
     "market": "KOSDAQ150"
   },
   {
@@ -1530,8 +1520,18 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "036810",
-    "name": "에프에스티",
+    "ticker": "358570",
+    "name": "지아이이노베이션",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "006730",
+    "name": "서부T&D",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "050890",
+    "name": "쏠리드",
     "market": "KOSDAQ150"
   },
   {
@@ -1545,18 +1545,18 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "014620",
-    "name": "성광벤드",
-    "market": "KOSDAQ150"
-  },
-  {
     "ticker": "052400",
     "name": "코나아이",
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "050890",
-    "name": "쏠리드",
+    "ticker": "036810",
+    "name": "에프에스티",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "014620",
+    "name": "성광벤드",
     "market": "KOSDAQ150"
   },
   {
@@ -1630,11 +1630,6 @@
     "market": "KOSDAQ150"
   },
   {
-    "ticker": "042000",
-    "name": "카페24",
-    "market": "KOSDAQ150"
-  },
-  {
     "ticker": "015750",
     "name": "성우하이텍",
     "market": "KOSDAQ150"
@@ -1642,6 +1637,11 @@
   {
     "ticker": "399720",
     "name": "가온칩스",
+    "market": "KOSDAQ150"
+  },
+  {
+    "ticker": "042000",
+    "name": "카페24",
     "market": "KOSDAQ150"
   },
   {
