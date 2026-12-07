@@ -846,6 +846,43 @@ function triggerGitHubScreener() {
 }
 
 /**
+ * Automatically triggered by Google Apps Script UI Triggers (⏰ 트리거)
+ * to run Update 5-Year Backtest Dataset on GitHub Actions (Mon-Fri 17:00~18:00 KST).
+ */
+function triggerGitHubBacktestUpdate() {
+  // KST 기준 주말(토=6, 일=7) 제외
+  const dow = Number(Utilities.formatDate(new Date(), "Asia/Seoul", "u"));
+  if (dow >= 6) {
+    Logger.log("주말이므로 백테스트 데이터 갱신을 건너뜁니다.");
+    return;
+  }
+
+  const githubToken = PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN");
+  if (!githubToken) {
+    throw new Error("Script Properties에 GITHUB_TOKEN이 설정되어 있지 않습니다.");
+  }
+
+  const url = "https://api.github.com/repos/ktm9898/stock-signal/actions/workflows/update_backtest.yml/dispatches";
+  const resp = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "User-Agent": "GoogleAppsScript",
+      "Authorization": "Bearer " + githubToken.trim()
+    },
+    payload: JSON.stringify({ ref: "main" }),
+    muteHttpExceptions: true
+  });
+
+  const code = resp.getResponseCode();
+  if (code !== 204 && code !== 200) {
+    throw new Error(`update_backtest dispatch 실패 (HTTP ${code}): ${resp.getContentText()}`);
+  }
+  Logger.log("Stock Signal 5년 백테스트 데이터 갱신 트리거 성공");
+}
+
+/**
  * 수동 실행용 헬퍼 함수: 현재 활성 전략을 시트 N열에 기록하고 동기화합니다.
  */
 function syncActiveStrategyToSheet(slotId) {
