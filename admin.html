@@ -42,12 +42,17 @@
       padding: 0;
     }
 
+    html {
+      overscroll-behavior-y: none;
+    }
+
     body {
       font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--bg-main);
       color: var(--text-main);
       line-height: 1.5;
       padding-bottom: 80px;
+      overscroll-behavior-y: none;
     }
 
     /* Header */
@@ -1526,7 +1531,7 @@
 
         <!-- Annual Financial Fundamentals Table -->
         <div id="viewer-fund-wrap" style="display: none;">
-          <div class="table-container" style="max-height: 550px; overflow-y: auto; overflow-x: auto;">
+          <div class="table-container" style="overflow-x: auto; overflow-y: visible;">
             <table class="fund-table">
               <thead id="viewer-fund-head"></thead>
               <tbody id="viewer-fund-body"></tbody>
