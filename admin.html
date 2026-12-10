@@ -694,8 +694,28 @@
         gap: 8px !important;
       }
 
+      .filter-item-market {
+        width: 100% !important;
+      }
+
+      .filter-item-market .form-select {
+        flex: 1 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+
       .filter-item-pair {
         width: 100% !important;
+      }
+
+      .filter-bar-responsive .form-select,
+      .filter-bar-responsive .form-input {
+        height: 36px !important;
+        min-height: 36px !important;
+        line-height: 1.2 !important;
+        padding: 0 10px !important;
+        font-size: 13px !important;
+        box-sizing: border-box !important;
       }
 
       .form-select,
@@ -754,6 +774,158 @@
       align-items: center;
       gap: 6px;
       flex: 1;
+    }
+
+    .filter-bar-responsive .form-select,
+    .filter-bar-responsive .form-input {
+      height: 34px;
+      line-height: 1.2;
+      padding: 0 10px;
+      box-sizing: border-box;
+    }
+
+    .viewer-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .viewer-mode-toggle {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .viewer-mode-toggle .btn-chart-mode {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    .viewer-summary-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 8px;
+      background: #f8fafc;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 10px;
+      font-size: 0.8rem;
+      min-height: 38px;
+      box-sizing: border-box;
+    }
+
+    .viewer-summary-left {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .viewer-range-select {
+      height: 28px !important;
+      min-height: 28px !important;
+      padding: 0 24px 0 8px !important;
+      font-size: 0.78rem !important;
+      font-weight: 600;
+      border-radius: 6px !important;
+      background-color: #ffffff;
+      color: #0f172a;
+      flex-shrink: 0;
+      width: auto !important;
+    }
+
+    .fund-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    .fund-table th,
+    .fund-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    .fund-table thead th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      text-align: right;
+    }
+
+    .fund-table thead th:first-child,
+    .fund-table tbody td:first-child {
+      text-align: left;
+      padding-left: 10px;
+      position: sticky;
+      left: 0;
+      background: #ffffff;
+      z-index: 1;
+      font-weight: 600;
+      color: #334155;
+      border-right: 1px solid #f1f5f9;
+    }
+
+    .fund-table thead th:first-child {
+      background: #f8fafc;
+      z-index: 3;
+    }
+
+    .fund-table tbody td {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: #0f172a;
+    }
+
+    .fund-table tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    .fund-consensus-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #10b981;
+      color: #ffffff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      margin-left: 3px;
+      vertical-align: middle;
+    }
+
+    .fund-val-neg {
+      color: #dc2626 !important;
+      font-weight: 600;
+    }
+
+    .fund-val-warn {
+      color: #d97706 !important;
+      font-weight: 600;
+    }
+
+    .fund-footnote {
+      font-size: 0.72rem;
+      color: #64748b;
+      margin-top: 8px;
+      padding: 0 2px;
+      line-height: 1.45;
     }
 
     .operator-select-sm {
@@ -1234,9 +1406,15 @@
     <!-- TAB 2: Data Viewer -->
     <div id="tab-dataviewer" class="tab-view">
       <div class="quant-card">
-        <div class="card-header">
-          <div class="card-title">
-            주가(OHLCV) 및 보조지표 원본 데이터 조회
+        <div class="card-header viewer-header-row">
+          <div class="card-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            원본 데이터 조회
+          </div>
+          <div class="viewer-mode-toggle">
+            <button type="button" class="btn-chart-mode active" id="viewer-mode-tech"
+              onclick="setViewerMode('tech')">보조지표</button>
+            <button type="button" class="btn-chart-mode" id="viewer-mode-fund"
+              onclick="setViewerMode('fund')">재무정보</button>
           </div>
         </div>
 
@@ -1244,7 +1422,7 @@
         <div class="filter-bar-responsive">
           <div class="filter-item-market">
             <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-sub); white-space: nowrap;">시장:</span>
-            <select id="viewer-market-filter" class="form-select" style="padding: 5px 10px; font-size: 0.8rem;"
+            <select id="viewer-market-filter" class="form-select" style="font-size: 0.8rem;"
               onchange="filterViewerStockList()">
               <option value="ALL">전체 (KOSPI200 + KOSDAQ150)</option>
               <option value="KOSPI200">KOSPI 200</option>
@@ -1255,40 +1433,38 @@
           <div class="filter-item-pair">
             <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-sub); white-space: nowrap;">종목:</span>
             <select id="viewer-stock-select" class="form-select"
-              style="flex: 1; min-width: 100px; padding: 5px 8px; font-size: 0.8rem;"
+              style="flex: 1; min-width: 100px; font-size: 0.8rem;"
               onchange="loadViewerStockData(this.value)">
             </select>
             <input type="text" id="viewer-quick-search" placeholder="종목/코드 검색..." class="form-input"
-              style="width: 140px; font-size: 0.8rem; padding: 5px 8px;" oninput="searchViewerStock(this.value)">
+              style="width: 135px; flex-shrink: 0; font-size: 0.8rem;" oninput="searchViewerStock(this.value)">
           </div>
         </div>
 
-        <!-- Data Info Summary & Range Filter -->
-        <div id="viewer-stock-summary"
-          style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 10px; font-size: 0.8rem; flex-wrap: wrap; gap: 8px;">
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <strong id="viewer-target-name" style="font-size: 0.88rem; color: #0f172a;">삼성전자 (005930)</strong>
-            <span id="viewer-target-market"
-              style="background:#e2e8f0; padding:1px 5px; border-radius:4px; font-size:0.72rem;">KOSPI200</span>
+        <!-- Data Info Summary & Range Filter (Strictly 1 Line) -->
+        <div id="viewer-stock-summary" class="viewer-summary-bar">
+          <div class="viewer-summary-left">
+            <strong id="viewer-target-name"
+              style="font-size: 0.88rem; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">삼성전자</strong>
+            <span id="viewer-target-code"
+              style="font-size: 0.74rem; color: #64748b; flex-shrink: 0;">005930</span>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <div
-              style="display: inline-flex; background: #f1f5f9; padding: 2px; border-radius: 6px; border: 1px solid var(--border-subtle);">
-              <button type="button" class="btn-chart-mode active" id="viewer-range-30"
-                onclick="setViewerDataRange(30)">30일</button>
-              <button type="button" class="btn-chart-mode" id="viewer-range-100"
-                onclick="setViewerDataRange(100)">100일</button>
-              <button type="button" class="btn-chart-mode" id="viewer-range-250"
-                onclick="setViewerDataRange(250)">1년</button>
-              <button type="button" class="btn-chart-mode" id="viewer-range-0"
-                onclick="setViewerDataRange(0)">전체</button>
-            </div>
+          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+            <select id="viewer-range-select" class="form-select viewer-range-select"
+              onchange="setViewerDataRange(this.value)">
+              <option value="30" selected>최근 30일</option>
+              <option value="100">최근 100일</option>
+              <option value="250">최근 1년</option>
+              <option value="0">전체 기간</option>
+            </select>
+            <span id="viewer-fund-meta"
+              style="display: none; font-size: 0.74rem; font-weight: 600; color: #475569; white-space: nowrap;">연간실적 · 억원</span>
           </div>
         </div>
 
         <!-- Raw OHLCV Table -->
-        <div class="table-container" style="max-height: 550px; overflow-y: auto;">
+        <div id="viewer-tech-wrap" class="table-container" style="max-height: 550px; overflow-y: auto;">
           <table>
             <colgroup>
               <col style="width: 10.0%;">
@@ -1346,6 +1522,19 @@
             </thead>
             <tbody id="viewer-data-body"></tbody>
           </table>
+        </div>
+
+        <!-- Annual Financial Fundamentals Table -->
+        <div id="viewer-fund-wrap" style="display: none;">
+          <div class="table-container" style="max-height: 550px; overflow-y: auto; overflow-x: auto;">
+            <table class="fund-table">
+              <thead id="viewer-fund-head"></thead>
+              <tbody id="viewer-fund-body"></tbody>
+            </table>
+          </div>
+          <div id="viewer-fund-footnote" class="fund-footnote">
+            단위: 억원, %, 배, 원 · <span class="fund-consensus-badge">E</span> 최근 3개월 증권사 컨센서스 예상치
+          </div>
         </div>
       </div>
     </div>
@@ -1659,23 +1848,117 @@
     }
 
     let currentViewerRange = 30; // 기본값 30일 (에셋시그널과 동일하게 빠르고 가벼운 렌더링)
+    let currentViewerMode = 'tech'; // 'tech' | 'fund'
+    let FUNDAMENTALS_DATA = null;
+    let FUNDAMENTALS_LOADING = null;
+
+    async function ensureFundamentalsLoaded() {
+      if (FUNDAMENTALS_DATA) return FUNDAMENTALS_DATA;
+      if (!FUNDAMENTALS_LOADING) {
+        FUNDAMENTALS_LOADING = fetch('data/fundamentals_350.json?v=' + Date.now())
+          .then(res => res.ok ? res.json() : null)
+          .then(json => {
+            FUNDAMENTALS_DATA = json;
+            return json;
+          })
+          .catch(err => {
+            console.warn('fundamentals_350.json load warning:', err);
+            return null;
+          })
+          .finally(() => {
+            FUNDAMENTALS_LOADING = null;
+          });
+      }
+      return FUNDAMENTALS_LOADING;
+    }
+
+    function setViewerMode(mode) {
+      currentViewerMode = (mode === 'fund') ? 'fund' : 'tech';
+      const btnTech = document.getElementById('viewer-mode-tech');
+      const btnFund = document.getElementById('viewer-mode-fund');
+      const techWrap = document.getElementById('viewer-tech-wrap');
+      const fundWrap = document.getElementById('viewer-fund-wrap');
+      const rangeSel = document.getElementById('viewer-range-select');
+      const fundMeta = document.getElementById('viewer-fund-meta');
+
+      if (btnTech) btnTech.classList.toggle('active', currentViewerMode === 'tech');
+      if (btnFund) btnFund.classList.toggle('active', currentViewerMode === 'fund');
+      if (techWrap) techWrap.style.display = (currentViewerMode === 'tech') ? '' : 'none';
+      if (fundWrap) fundWrap.style.display = (currentViewerMode === 'fund') ? '' : 'none';
+      if (rangeSel) rangeSel.style.display = (currentViewerMode === 'tech') ? '' : 'none';
+      if (fundMeta) fundMeta.style.display = (currentViewerMode === 'fund') ? '' : 'none';
+
+      const selectEl = document.getElementById('viewer-stock-select');
+      if (selectEl && selectEl.value) {
+        if (currentViewerMode === 'fund') {
+          renderViewerFundamentals(selectEl.value);
+        } else {
+          loadViewerStockData(selectEl.value);
+        }
+      }
+    }
 
     function setViewerDataRange(days) {
       currentViewerRange = Number(days);
-      const btn30 = document.getElementById('viewer-range-30');
-      const btn100 = document.getElementById('viewer-range-100');
-      const btn250 = document.getElementById('viewer-range-250');
-      const btnAll = document.getElementById('viewer-range-0');
-
-      if (btn30) btn30.classList.toggle('active', currentViewerRange === 30);
-      if (btn100) btn100.classList.toggle('active', currentViewerRange === 100);
-      if (btn250) btn250.classList.toggle('active', currentViewerRange === 250);
-      if (btnAll) btnAll.classList.toggle('active', currentViewerRange === 0);
+      const rangeSel = document.getElementById('viewer-range-select');
+      if (rangeSel) rangeSel.value = String(currentViewerRange);
 
       const selectEl = document.getElementById('viewer-stock-select');
       if (selectEl && selectEl.value) {
         loadViewerStockData(selectEl.value);
       }
+    }
+
+    async function renderViewerFundamentals(ticker) {
+      const thead = document.getElementById('viewer-fund-head');
+      const tbody = document.getElementById('viewer-fund-body');
+      const foot = document.getElementById('viewer-fund-footnote');
+      if (!thead || !tbody) return;
+
+      const cleanTicker = String(ticker).padStart(6, '0');
+      if (!FUNDAMENTALS_DATA) {
+        thead.innerHTML = '';
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748b;">재무 데이터를 불러오는 중...</td></tr>`;
+        await ensureFundamentalsLoaded();
+      }
+
+      const item = FUNDAMENTALS_DATA && FUNDAMENTALS_DATA.items ? FUNDAMENTALS_DATA.items[cleanTicker] : null;
+      if (foot && FUNDAMENTALS_DATA && FUNDAMENTALS_DATA.updated_at) {
+        foot.innerHTML = `단위: 억원, %, 배, 원 · <span class="fund-consensus-badge">E</span> 최근 3개월 증권사 컨센서스 예상치 · 기준: ${FUNDAMENTALS_DATA.updated_at}`;
+      }
+
+      if (!item || !item.periods || !item.rows) {
+        thead.innerHTML = `<tr><th>주요재무</th></tr>`;
+        tbody.innerHTML = `<tr><td style="text-align:center; padding:24px; color:#64748b;">해당 종목의 연간 재무정보가 없습니다.</td></tr>`;
+        return;
+      }
+
+      const headCols = item.periods.map(p => {
+        const badge = p.e ? `<span class="fund-consensus-badge" title="컨센서스 예상치">E</span>` : '';
+        return `<th>${p.label}${badge}</th>`;
+      }).join('');
+      thead.innerHTML = `<tr><th>주요재무</th>${headCols}</tr>`;
+
+      const NEG_ALERT_ROWS = new Set(['영업이익', '당기순이익', '지배주주순이익', '영업이익률', '순이익률', 'ROE', 'EPS']);
+      tbody.innerHTML = item.rows.map(row => {
+        const cells = row.v.map(val => {
+          const strVal = (val === null || val === undefined || val === '') ? '-' : String(val);
+          let cls = '';
+          if (strVal !== '-') {
+            const num = Number(strVal.replace(/,/g, ''));
+            if (!isNaN(num)) {
+              if (NEG_ALERT_ROWS.has(row.name) && num < 0) {
+                cls = 'fund-val-neg';
+              } else if (row.name === '부채비율') {
+                if (num >= 300) cls = 'fund-val-neg';
+                else if (num >= 200) cls = 'fund-val-warn';
+              }
+            }
+          }
+          return `<td class="${cls}">${strVal}</td>`;
+        }).join('');
+        return `<tr><td>${row.name}</td>${cells}</tr>`;
+      }).join('');
     }
 
     function loadViewerStockData(ticker) {
@@ -1689,9 +1972,13 @@
         : { name: ticker, market: "KOSPI200" };
 
       const nameEl = document.getElementById('viewer-target-name');
-      if (nameEl) nameEl.textContent = `${stockInfo.name || ticker} (${cleanTicker})`;
-      const mktEl = document.getElementById('viewer-target-market');
-      if (mktEl) mktEl.textContent = stockInfo.market || "KOSPI200";
+      if (nameEl) nameEl.textContent = stockInfo.name || ticker;
+      const codeEl = document.getElementById('viewer-target-code');
+      if (codeEl) codeEl.textContent = cleanTicker;
+
+      if (currentViewerMode === 'fund') {
+        renderViewerFundamentals(cleanTicker);
+      }
 
       const candleCountEl = document.getElementById('viewer-total-candles');
       if (candleCountEl) candleCountEl.textContent = rows.length.toLocaleString();
