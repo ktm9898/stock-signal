@@ -52,7 +52,7 @@ def _clean_value(raw_val):
 
 def fetch_annual_fundamentals(ticker, max_retries=3):
     """
-    Fetch annual financial table for a single 6-digit KRX ticker from Naver mobile API.
+    Fetch annual financial table for a single 6-char KRX ticker (numeric or alphanumeric) from Naver mobile API.
     Returns dict {periods: [...], rows: [...]} or None on failure.
     """
     url = NAVER_ANNUAL_FINANCE_URL.format(ticker=ticker)
@@ -120,8 +120,9 @@ def main():
     tickers = []
     seen = set()
     for s in stocks:
-        t = str(s.get("ticker", "")).strip().zfill(6)
-        if len(t) == 6 and t.isdigit() and t not in seen:
+        raw = str(s.get("ticker", "")).strip().upper()
+        t = raw.zfill(6) if raw.isdigit() and len(raw) <= 6 else raw
+        if len(t) == 6 and t.isalnum() and t not in seen:
             seen.add(t)
             tickers.append(t)
 
