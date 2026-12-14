@@ -122,6 +122,47 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
+  if (action === "stock_research_detail") {
+    const researchId = String(e.parameter.id || "").trim();
+    if (!/^\d+$/.test(researchId)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        message: "유효한 리서치 ID가 필요합니다."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    const result = fetchNaverResearchDetail_(researchId);
+    return ContentService.createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "stock_news_detail") {
+    const officeId = String(e.parameter.officeId || "").trim();
+    const articleId = String(e.parameter.articleId || "").trim();
+    if (!/^\d{1,5}$/.test(officeId) || !/^\d{1,15}$/.test(articleId)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        message: "유효한 뉴스 기사 ID가 필요합니다."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    const result = fetchNaverNewsDetail_(officeId, articleId);
+    return ContentService.createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "stock_finance") {
+    const rawTicker = String(e.parameter.ticker || "").trim().toUpperCase();
+    const ticker = /^\d+$/.test(rawTicker) ? rawTicker.padStart(6, "0") : rawTicker;
+    if (!ticker || !/^[0-9A-Z]{6}$/.test(ticker)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        message: "유효한 6자리 종목코드가 필요합니다."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    const result = fetchNaverAnnualFinance_(ticker);
+    return ContentService.createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (action === "set_active_strategy_slot") {
     const slotId = parseInt(e.parameter.slotId || "1", 10);
     
@@ -931,7 +972,7 @@ function syncActiveStrategyToSheet(slotId) {
  * ScriptCache에 20분간 캐싱하여 중복 호출을 최소화합니다.
  */
 function fetchNaverStockBriefing_(ticker, forceRefresh) {
-  const cacheKey = "stock_briefing_v1_" + ticker;
+  const cacheKey = "stock_briefing_v2_" + ticker;
   const cache = CacheService.getScriptCache();
 
   if (!forceRefresh) {
@@ -997,6 +1038,8 @@ function fetchNaverStockBriefing_(ticker, forceRefresh) {
           const cleanBody = String(top.body || "").replace(/\s+/g, " ").trim();
           const url = top.mobileNewsUrl || (top.officeId && top.articleId ? ("https://n.news.naver.com/mnews/article/" + top.officeId + "/" + top.articleId) : "");
           allNews.push({
+            officeId: String(top.officeId || "").trim(),
+            articleId: String(top.articleId || "").trim(),
             title: String(top.titleFull || top.title || "").trim(),
             body: cleanBody,
             officeName: String(top.officeName || "").trim(),
@@ -1010,6 +1053,8 @@ function fetchNaverStockBriefing_(ticker, forceRefresh) {
       const recentNews = allNews.filter(function (n) { return !n.ts || n.ts >= newsCutoffMs; });
       newsList = (recentNews.length > 0 ? recentNews : allNews).slice(0, 10).map(function (n) {
         return {
+          officeId: n.officeId,
+          articleId: n.articleId,
           title: n.title,
           body: n.body,
           officeName: n.officeName,
@@ -1049,17 +1094,18 @@ function fetchNaverStockBriefing_(ticker, forceRefresh) {
           formattedDate = wdt.slice(0, 4) + "." + wdt.slice(4, 6) + "." + wdt.slice(6, 8);
         }
         return {
-          id: r.id || "",
+          id: r.id ? String(r.id) : "",
           title: String(r.tit || "").trim(),
           broker: String(r.bnm || "").trim(),
           date: formattedDate,
           ts: dtMs,
-          url: r.id ? ("https://m.stock.naver.com/domestic/stock/" + ticker + "/research/company/" + r.id) : ""
+          url: r.id ? ("https://m.stock.naver.com/investment/research/company/" + r.id) : ""
         };
       });
       const recentResearches = allResearches.filter(function (r) { return !r.ts || r.ts >= researchCutoffMs; });
       researchList = (recentResearches.length > 0 ? recentResearches : allResearches).slice(0, 5).map(function (r) {
         return {
+          id: r.id,
           title: r.title,
           broker: r.broker,
           date: r.date,
@@ -1101,4 +1147,204 @@ function fetchNaverStockBriefing_(ticker, forceRefresh) {
   }
 
   return payload;
+}
+
+function decodeHtmlEntities_(str) {
+  return String(str || "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, "\"")
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .replace(/&#(\d+);/g, function (_, dec) { return String.fromCharCode(parseInt(dec, 10)); });
+}
+
+/**
+ * 네이버페이 증권 리서치 상세 본문 + PDF 첨부 링크 조회 (1시간 캐시)
+ */
+function fetchNaverResearchDetail_(researchId) {
+  const cacheKey = "stock_research_detail_v1_" + researchId;
+  const cache = CacheService.getScriptCache();
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  const url = "https://m.stock.naver.com/api/research/company/" + researchId;
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    "Referer": "https://m.stock.naver.com/"
+  };
+
+  try {
+    const res = UrlFetchApp.fetch(url, { headers: headers, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) {
+      return { success: false, message: "리서치 본문을 불러오지 못했습니다 (HTTP " + res.getResponseCode() + ")." };
+    }
+    const json = JSON.parse(res.getContentText() || "{}");
+    const rc = json.researchContent || {};
+    const rawHtml = String(rc.content || "");
+    const safeHtml = rawHtml
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<style[\s\S]*?<\/style>/gi, "")
+      .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
+      .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+
+    const payload = {
+      success: true,
+      id: researchId,
+      title: String(rc.title || "").trim(),
+      brokerName: String(rc.brokerName || "").trim(),
+      writeDate: String(rc.writeDate || "").trim(),
+      attachUrl: String(rc.attachUrl || "").trim(),
+      contentHtml: safeHtml,
+      naverUrl: "https://m.stock.naver.com/investment/research/company/" + researchId
+    };
+
+    try {
+      const serialized = JSON.stringify(payload);
+      if (serialized.length < 90000) cache.put(cacheKey, serialized, 3600);
+    } catch (e) {}
+    return payload;
+  } catch (err) {
+    return { success: false, message: "리서치 본문 조회 오류: " + err.message };
+  }
+}
+
+/**
+ * 네이버 뉴스 기사 본문(#dic_area) 추출 조회 (1시간 캐시)
+ */
+function fetchNaverNewsDetail_(officeId, articleId) {
+  const cacheKey = "stock_news_detail_v1_" + officeId + "_" + articleId;
+  const cache = CacheService.getScriptCache();
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  const articleUrl = "https://n.news.naver.com/mnews/article/" + officeId + "/" + articleId;
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    "Referer": "https://m.stock.naver.com/"
+  };
+
+  try {
+    const res = UrlFetchApp.fetch(articleUrl, { headers: headers, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) {
+      return { success: false, url: articleUrl, message: "기사 원문을 불러오지 못했습니다 (HTTP " + res.getResponseCode() + ")." };
+    }
+    const html = res.getContentText() || "";
+    let bodyHtml = "";
+    const dicMatch = html.match(/<article[^>]*id=["']dic_area["'][^>]*>([\s\S]*?)<\/article>/i);
+    if (dicMatch && dicMatch[1]) {
+      bodyHtml = dicMatch[1];
+    } else {
+      const divMatch = html.match(/<div[^>]*id=["']newsct_article["'][^>]*>([\s\S]*?)<\/div>/i);
+      if (divMatch && divMatch[1]) bodyHtml = divMatch[1];
+    }
+
+    if (!bodyHtml) {
+      return { success: false, url: articleUrl, message: "기사 본문 영역을 찾을 수 없습니다. 원문 링크로 확인해 주세요." };
+    }
+
+    const cleaned = bodyHtml
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<style[\s\S]*?<\/style>/gi, "")
+      .replace(/<span[^>]*class=["'][^"']*end_photo_org[^"']*["'][^>]*>[\s\S]*?<\/span>/gi, "\n")
+      .replace(/<em[^>]*class=["'][^"']*img_desc[^"']*["'][^>]*>[\s\S]*?<\/em>/gi, "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|h[1-6])>/gi, "\n\n")
+      .replace(/<[^>]+>/g, "");
+
+    const decoded = decodeHtmlEntities_(cleaned);
+    const paragraphs = decoded
+      .split(/\n{2,}/)
+      .map(function (p) { return p.replace(/\s+/g, " ").trim(); })
+      .filter(function (p) { return p.length > 0; });
+
+    const payload = {
+      success: true,
+      url: articleUrl,
+      paragraphs: paragraphs.slice(0, 60)
+    };
+
+    try {
+      const serialized = JSON.stringify(payload);
+      if (serialized.length < 90000) cache.put(cacheKey, serialized, 3600);
+    } catch (e) {}
+    return payload;
+  } catch (err) {
+    return { success: false, url: articleUrl, message: "기사 본문 조회 오류: " + err.message };
+  }
+}
+
+/**
+ * fundamentals_350.json에 없는 종목(지수 제외 종목 등)용 네이버 연간 재무 실시간 폴백 (1시간 캐시)
+ */
+function fetchNaverAnnualFinance_(ticker) {
+  const cacheKey = "stock_finance_v1_" + ticker;
+  const cache = CacheService.getScriptCache();
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  const url = "https://m.stock.naver.com/api/stock/" + ticker + "/finance/annual";
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    "Referer": "https://m.stock.naver.com/"
+  };
+
+  try {
+    const res = UrlFetchApp.fetch(url, { headers: headers, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) {
+      return { success: false, message: "연간 재무정보를 찾을 수 없습니다." };
+    }
+    const json = JSON.parse(res.getContentText() || "{}");
+    const fi = json.financeInfo;
+    if (!fi || !Array.isArray(fi.trTitleList) || !Array.isArray(fi.rowList)) {
+      return { success: false, message: "연간 재무정보 형식이 없습니다." };
+    }
+
+    const periods = [];
+    const periodKeys = [];
+    fi.trTitleList.forEach(function (t) {
+      const key = String(t.key || "").trim();
+      if (!key) return;
+      periodKeys.push(key);
+      periods.push({
+        label: String(t.title || "").trim().replace(/\.$/, ""),
+        e: String(t.isConsensus || "").toUpperCase() === "Y"
+      });
+    });
+
+    const rows = [];
+    fi.rowList.forEach(function (r) {
+      const name = String(r.title || "").trim();
+      if (!name) return;
+      const cols = r.columns || {};
+      const vals = periodKeys.map(function (k) {
+        const cell = cols[k];
+        const raw = cell && cell.value !== undefined && cell.value !== null ? String(cell.value).trim() : "";
+        return (!raw || raw.toLowerCase() === "null" || raw.toLowerCase() === "nan") ? "-" : raw;
+      });
+      rows.push({ name: name, v: vals });
+    });
+
+    const payload = {
+      success: true,
+      ticker: ticker,
+      updatedAt: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd"),
+      item: { periods: periods, rows: rows }
+    };
+
+    try {
+      const serialized = JSON.stringify(payload);
+      if (serialized.length < 90000) cache.put(cacheKey, serialized, 3600);
+    } catch (e) {}
+    return payload;
+  } catch (err) {
+    return { success: false, message: "연간 재무 조회 오류: " + err.message };
+  }
 }

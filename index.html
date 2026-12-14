@@ -1431,6 +1431,79 @@
       color: #64748b;
       font-size: 0.84rem;
     }
+    .briefing-item-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+    .briefing-item-btn:hover .briefing-news-title {
+      color: #2563eb;
+      text-decoration: underline;
+    }
+    .briefing-reader-header {
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .briefing-reader-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.45;
+      margin: 0 0 8px 0;
+    }
+    .briefing-reader-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: #64748b;
+    }
+    .briefing-reader-links {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .briefing-reader-body {
+      font-size: 0.88rem;
+      line-height: 1.75;
+      color: #1e293b;
+      word-break: keep-all;
+    }
+    .briefing-reader-body p {
+      margin: 0 0 12px 0;
+    }
+    .briefing-reader-body p:last-child {
+      margin-bottom: 0;
+    }
+    .briefing-btn-back {
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .briefing-btn-back:hover {
+      background: #e2e8f0;
+    }
+    .briefing-btn-pdf {
+      background: #eff6ff;
+      color: #1d4ed8;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .briefing-btn-pdf:hover {
+      background: #dbeafe;
+    }
     @media (max-width: 640px) {
       #stock-briefing-modal {
         align-items: flex-end;
@@ -1982,6 +2055,10 @@
           <span class="briefing-ticker" id="briefing-modal-ticker"></span>
         </div>
         <div class="briefing-header-actions">
+          <button type="button" class="briefing-action-btn briefing-btn-back" id="briefing-back-btn"
+            style="display: none;" onclick="closeBriefingDetailView()" title="목록으로 돌아가기">
+            <i class="fa-solid fa-chevron-left" style="font-size:0.68rem;"></i> 목록
+          </button>
           <button type="button" class="briefing-action-btn briefing-btn-copy" id="briefing-copy-btn"
             onclick="copyStockBriefingPrompt()" title="기술지표·재무·뉴스·리서치를 AI 분석용 프롬프트로 복사">
             <i class="fa-regular fa-copy"></i> AI 프롬프트
@@ -3714,6 +3791,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
     // Stock Briefing Modal (Naver News + Research via GAS proxy + Local Finance)
     // =========================================================================
     const stockBriefingCache = new Map();
+    const stockDetailCache = new Map();
+    const stockFinanceFallbackCache = new Map();
     let briefingFundamentalsData = null;
     let briefingFundamentalsPromise = null;
     let currentBriefingState = {
@@ -3722,7 +3801,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       tab: 'news',
       data: null,
       loading: false,
-      error: ''
+      error: '',
+      detailView: null
     };
 
     function escapeHtmlAttr(str) {
@@ -3785,6 +3865,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         currentBriefingState.tab = 'news';
       }
       currentBriefingState.error = '';
+      currentBriefingState.detailView = null;
+      updateBriefingBackButton();
 
       if (modal) modal.style.display = 'flex';
       updateBriefingTabButtons();
@@ -3848,21 +3930,213 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       });
     }
 
+    function updateBriefingBackButton() {
+      const backBtn = document.getElementById('briefing-back-btn');
+      if (backBtn) {
+        backBtn.style.display = currentBriefingState.detailView ? 'inline-flex' : 'none';
+      }
+    }
+
+    function closeBriefingDetailView() {
+      currentBriefingState.detailView = null;
+      updateBriefingBackButton();
+      renderBriefingModalBody();
+    }
+
     function switchBriefingTab(tab) {
       currentBriefingState.tab = tab;
+      currentBriefingState.detailView = null;
+      updateBriefingBackButton();
       updateBriefingTabButtons();
       renderBriefingModalBody();
+    }
+
+    async function openBriefingNewsDetail(idx) {
+      const data = currentBriefingState.data;
+      const item = data && Array.isArray(data.news) ? data.news[idx] : null;
+      if (!item) return;
+
+      const cacheKey = `news_${item.officeId}_${item.articleId}`;
+      currentBriefingState.detailView = {
+        type: 'news',
+        title: item.title,
+        meta: `${item.officeName || '뉴스'} · ${item.date || ''}`,
+        url: item.url || '',
+        loading: true,
+        error: '',
+        paragraphs: null,
+        fallbackBody: item.body || ''
+      };
+      updateBriefingBackButton();
+      renderBriefingModalBody();
+
+      if (!item.officeId || !item.articleId) {
+        currentBriefingState.detailView.loading = false;
+        currentBriefingState.detailView.paragraphs = item.body ? [item.body] : [];
+        renderBriefingModalBody();
+        return;
+      }
+
+      if (stockDetailCache.has(cacheKey)) {
+        const cached = stockDetailCache.get(cacheKey);
+        currentBriefingState.detailView.loading = false;
+        currentBriefingState.detailView.paragraphs = cached.paragraphs || [];
+        renderBriefingModalBody();
+        return;
+      }
+
+      try {
+        const pin = encodeURIComponent(getStoredPin() || '');
+        const url = `${GAS_WEBAPP_URL}?action=stock_news_detail&officeId=${encodeURIComponent(item.officeId)}&articleId=${encodeURIComponent(item.articleId)}&pin=${pin}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (!currentBriefingState.detailView || currentBriefingState.detailView.title !== item.title) return;
+        currentBriefingState.detailView.loading = false;
+        if (json && json.success && Array.isArray(json.paragraphs) && json.paragraphs.length > 0) {
+          stockDetailCache.set(cacheKey, json);
+          currentBriefingState.detailView.paragraphs = json.paragraphs;
+        } else {
+          currentBriefingState.detailView.error = (json && json.message) ? json.message : '기사 전문을 불러오지 못했습니다.';
+        }
+      } catch (e) {
+        if (!currentBriefingState.detailView || currentBriefingState.detailView.title !== item.title) return;
+        currentBriefingState.detailView.loading = false;
+        currentBriefingState.detailView.error = '네트워크 오류로 기사 전문을 불러오지 못했습니다.';
+      }
+      renderBriefingModalBody();
+    }
+
+    async function openBriefingResearchDetail(idx) {
+      const data = currentBriefingState.data;
+      const item = data && Array.isArray(data.researches) ? data.researches[idx] : null;
+      if (!item) return;
+
+      const cacheKey = `research_${item.id}`;
+      currentBriefingState.detailView = {
+        type: 'research',
+        title: item.title,
+        meta: `${item.broker || '증권사'} · ${item.date || ''}`,
+        url: item.url || '',
+        attachUrl: '',
+        loading: true,
+        error: '',
+        contentHtml: ''
+      };
+      updateBriefingBackButton();
+      renderBriefingModalBody();
+
+      if (!item.id) {
+        currentBriefingState.detailView.loading = false;
+        currentBriefingState.detailView.error = '리서치 ID 정보가 없습니다.';
+        renderBriefingModalBody();
+        return;
+      }
+
+      if (stockDetailCache.has(cacheKey)) {
+        const cached = stockDetailCache.get(cacheKey);
+        currentBriefingState.detailView.loading = false;
+        currentBriefingState.detailView.contentHtml = cached.contentHtml || '';
+        currentBriefingState.detailView.attachUrl = cached.attachUrl || '';
+        currentBriefingState.detailView.url = cached.naverUrl || item.url || '';
+        renderBriefingModalBody();
+        return;
+      }
+
+      try {
+        const pin = encodeURIComponent(getStoredPin() || '');
+        const url = `${GAS_WEBAPP_URL}?action=stock_research_detail&id=${encodeURIComponent(item.id)}&pin=${pin}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (!currentBriefingState.detailView || currentBriefingState.detailView.title !== item.title) return;
+        currentBriefingState.detailView.loading = false;
+        if (json && json.success) {
+          stockDetailCache.set(cacheKey, json);
+          currentBriefingState.detailView.contentHtml = json.contentHtml || '';
+          currentBriefingState.detailView.attachUrl = json.attachUrl || '';
+          currentBriefingState.detailView.url = json.naverUrl || item.url || '';
+        } else {
+          currentBriefingState.detailView.error = (json && json.message) ? json.message : '리서치 본문을 불러오지 못했습니다.';
+        }
+      } catch (e) {
+        if (!currentBriefingState.detailView || currentBriefingState.detailView.title !== item.title) return;
+        currentBriefingState.detailView.loading = false;
+        currentBriefingState.detailView.error = '네트워크 오류로 리서치 본문을 불러오지 못했습니다.';
+      }
+      renderBriefingModalBody();
+    }
+
+    async function fetchFinanceFallbackForTicker(ticker) {
+      if (stockFinanceFallbackCache.has(ticker)) {
+        return stockFinanceFallbackCache.get(ticker);
+      }
+      try {
+        const pin = encodeURIComponent(getStoredPin() || '');
+        const url = `${GAS_WEBAPP_URL}?action=stock_finance&ticker=${encodeURIComponent(ticker)}&pin=${pin}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json && json.success && json.item) {
+          stockFinanceFallbackCache.set(ticker, json);
+          return json;
+        }
+      } catch (e) { }
+      stockFinanceFallbackCache.set(ticker, null);
+      return null;
     }
 
     function renderBriefingModalBody() {
       const body = document.getElementById('briefing-modal-body');
       if (!body) return;
-      const { ticker, tab, data, loading, error } = currentBriefingState;
+      const { ticker, tab, data, loading, error, detailView } = currentBriefingState;
+
+      // In-app Reader View (News / Research Detail)
+      if (detailView) {
+        const pdfLink = detailView.attachUrl
+          ? `<a class="briefing-btn-pdf" href="${escapeHtmlAttr(detailView.attachUrl)}" target="_blank" rel="noopener noreferrer"><i class="fa-regular fa-file-pdf"></i> PDF 원문</a>`
+          : '';
+        const origLink = detailView.url
+          ? `<a class="briefing-btn-pdf" style="background:#f1f5f9; color:#334155;" href="${escapeHtmlAttr(detailView.url)}" target="_blank" rel="noopener noreferrer">원문 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.65rem;"></i></a>`
+          : '';
+
+        let contentBlock = '';
+        if (detailView.loading) {
+          contentBlock = `<div class="briefing-empty"><i class="fa-solid fa-circle-notch fa-spin" style="margin-right:6px; color:var(--primary);"></i>본문을 불러오는 중...</div>`;
+        } else if (detailView.type === 'news') {
+          if (detailView.paragraphs && detailView.paragraphs.length > 0) {
+            contentBlock = `<div class="briefing-reader-body">${detailView.paragraphs.map(p => `<p>${escapeHtmlAttr(p)}</p>`).join('')}</div>`;
+          } else {
+            const fallback = detailView.fallbackBody ? `<p>${escapeHtmlAttr(detailView.fallbackBody)}</p>` : '';
+            contentBlock = `<div class="briefing-reader-body">${fallback}<p style="color:#64748b; font-size:0.8rem;">${escapeHtmlAttr(detailView.error || '기사 전문을 불러오지 못했습니다. 상단 원문 링크를 이용해 주세요.')}</p></div>`;
+          }
+        } else if (detailView.type === 'research') {
+          if (detailView.contentHtml) {
+            contentBlock = `<div class="briefing-reader-body">${detailView.contentHtml}</div>`;
+          } else {
+            contentBlock = `<div class="briefing-empty">${escapeHtmlAttr(detailView.error || '요약 본문이 없습니다. 상단 PDF 또는 원문 링크를 확인해 주세요.')}</div>`;
+          }
+        }
+
+        body.innerHTML = `
+          <div class="briefing-reader-header">
+            <h3 class="briefing-reader-title">${escapeHtmlAttr(detailView.title)}</h3>
+            <div class="briefing-reader-meta-row">
+              <span>${escapeHtmlAttr(detailView.meta)}</span>
+              <span class="briefing-reader-links">${pdfLink}${origLink}</span>
+            </div>
+          </div>
+          ${contentBlock}
+        `;
+        body.scrollTop = 0;
+        return;
+      }
 
       if (tab === 'finance') {
-        const item = briefingFundamentalsData && briefingFundamentalsData.items
+        let item = briefingFundamentalsData && briefingFundamentalsData.items
           ? briefingFundamentalsData.items[ticker]
           : null;
+        let updatedLabel = briefingFundamentalsData && briefingFundamentalsData.updated_at
+          ? `기준: ${escapeHtmlAttr(briefingFundamentalsData.updated_at)}`
+          : '';
+
         if (!briefingFundamentalsData) {
           body.innerHTML = `<div class="briefing-empty"><i class="fa-solid fa-circle-notch fa-spin" style="margin-right:6px; color:var(--primary);"></i>재무 데이터를 불러오는 중...</div>`;
           ensureBriefingFundamentalsLoaded().then(() => {
@@ -3872,6 +4146,25 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
           });
           return;
         }
+
+        if (!item) {
+          if (stockFinanceFallbackCache.has(ticker)) {
+            const fb = stockFinanceFallbackCache.get(ticker);
+            if (fb && fb.item) {
+              item = fb.item;
+              updatedLabel = fb.updatedAt ? `실시간 조회 (${escapeHtmlAttr(fb.updatedAt)})` : '실시간 조회';
+            }
+          } else {
+            body.innerHTML = `<div class="briefing-empty"><i class="fa-solid fa-circle-notch fa-spin" style="margin-right:6px; color:var(--primary);"></i>네이버 증권에서 연간 재무정보를 실시간 조회하는 중...</div>`;
+            fetchFinanceFallbackForTicker(ticker).then(() => {
+              if (currentBriefingState.ticker === ticker && currentBriefingState.tab === 'finance') {
+                renderBriefingModalBody();
+              }
+            });
+            return;
+          }
+        }
+
         if (!item || !item.periods || !item.rows) {
           body.innerHTML = `<div class="briefing-empty">해당 종목의 연간 재무정보가 없습니다.</div>`;
           return;
@@ -3899,11 +4192,10 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
           }).join('');
           return `<tr><td>${escapeHtmlAttr(row.name)}</td>${cells}</tr>`;
         }).join('');
-        const updatedAt = briefingFundamentalsData.updated_at ? `기준: ${escapeHtmlAttr(briefingFundamentalsData.updated_at)}` : '';
         body.innerHTML = `
           <div class="briefing-meta-bar">
             <span>단위: 억원, %, 배, 원 · <span class="briefing-est-badge">E</span> 컨센서스</span>
-            <span>${updatedAt}</span>
+            <span>${updatedLabel}</span>
           </div>
           <div style="overflow-x:auto;">
             <table class="briefing-finance-table">
@@ -3943,22 +4235,21 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
           body.innerHTML = metaBar + `<div class="briefing-empty">최근 1개월 내 주요 뉴스가 없습니다.</div>`;
           return;
         }
-        const itemsHtml = newsList.map(n => {
+        const itemsHtml = newsList.map((n, idx) => {
           const relatedBadge = (n.relatedCount && n.relatedCount > 1)
             ? `<span>관련기사 ${n.relatedCount}건</span>` : '';
-          const titleHtml = n.url
-            ? `<a class="briefing-news-title" href="${escapeHtmlAttr(n.url)}" target="_blank" rel="noopener noreferrer">${escapeHtmlAttr(n.title)}</a>`
-            : `<div class="briefing-news-title">${escapeHtmlAttr(n.title)}</div>`;
           return `
             <div class="briefing-news-item">
-              ${titleHtml}
-              ${n.body ? `<p class="briefing-news-body">${escapeHtmlAttr(n.body)}</p>` : ''}
-              <div class="briefing-news-meta">
-                <span>${escapeHtmlAttr(n.officeName || '뉴스')}</span>
-                <span>·</span>
-                <span>${escapeHtmlAttr(n.date || '')}</span>
-                ${relatedBadge ? `<span>·</span>${relatedBadge}` : ''}
-              </div>
+              <button type="button" class="briefing-item-btn" onclick="openBriefingNewsDetail(${idx})">
+                <div class="briefing-news-title">${escapeHtmlAttr(n.title)}</div>
+                ${n.body ? `<p class="briefing-news-body">${escapeHtmlAttr(n.body)}</p>` : ''}
+                <div class="briefing-news-meta">
+                  <span>${escapeHtmlAttr(n.officeName || '뉴스')}</span>
+                  <span>·</span>
+                  <span>${escapeHtmlAttr(n.date || '')}</span>
+                  ${relatedBadge ? `<span>·</span>${relatedBadge}` : ''}
+                </div>
+              </button>
             </div>
           `;
         }).join('');
@@ -4009,23 +4300,18 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         if (researches.length === 0) {
           listHtml = `<div class="briefing-empty">최근 등록된 증권사 리포트가 없습니다.</div>`;
         } else {
-          listHtml = researches.map(r => {
-            const titleHtml = r.url
-              ? `<a class="briefing-news-title" style="margin-bottom:2px;" href="${escapeHtmlAttr(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtmlAttr(r.title)}</a>`
-              : `<div class="briefing-news-title" style="margin-bottom:2px;">${escapeHtmlAttr(r.title)}</div>`;
-            return `
+          listHtml = researches.map((r, idx) => `
               <div class="briefing-research-item">
-                <div style="min-width:0; flex:1;">
-                  ${titleHtml}
+                <button type="button" class="briefing-item-btn" onclick="openBriefingResearchDetail(${idx})">
+                  <div class="briefing-news-title" style="margin-bottom:2px;">${escapeHtmlAttr(r.title)}</div>
                   <div class="briefing-news-meta">
                     <span>${escapeHtmlAttr(r.broker || '증권사')}</span>
                     <span>·</span>
                     <span>${escapeHtmlAttr(r.date || '')}</span>
                   </div>
-                </div>
+                </button>
               </div>
-            `;
-          }).join('');
+            `).join('');
         }
         body.innerHTML = metaBar + consensusHtml + listHtml;
       }
@@ -4037,9 +4323,13 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       await ensureBriefingFundamentalsLoaded();
 
       const metric = findLatestMetricForTicker(ticker);
-      const fundItem = briefingFundamentalsData && briefingFundamentalsData.items
+      let fundItem = briefingFundamentalsData && briefingFundamentalsData.items
         ? briefingFundamentalsData.items[ticker]
         : null;
+      if (!fundItem) {
+        const fb = await fetchFinanceFallbackForTicker(ticker);
+        if (fb && fb.item) fundItem = fb.item;
+      }
 
       const lines = [];
       lines.push(`[종목 분석 요청] ${name} (${ticker})`);
