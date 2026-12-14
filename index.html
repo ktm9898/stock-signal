@@ -1112,6 +1112,345 @@
       user-select: none !important;
       transition: filter 0.3s ease, opacity 0.3s ease;
     }
+
+    /* Clickable Stock Name */
+    .stock-name-link {
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    .stock-name-link:hover {
+      color: var(--primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Sortable Table Header (Holdings) */
+    .sortable-th {
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .sortable-th:hover {
+      color: var(--primary);
+      background-color: #f1f5f9;
+    }
+    .sortable-th.sort-active {
+      color: var(--primary);
+    }
+    .sort-indicator {
+      display: inline-block;
+      margin-left: 3px;
+      font-size: 0.7rem;
+      color: #94a3b8;
+      vertical-align: middle;
+    }
+    .sortable-th.sort-active .sort-indicator {
+      color: var(--primary);
+    }
+
+    /* Stock Briefing Modal (ai_news_briefing report modal style) */
+    #stock-briefing-modal {
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .briefing-modal-content {
+      background: #ffffff;
+      width: 100%;
+      max-width: 680px;
+      max-height: 85vh;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      border: 1px solid #e2e8f0;
+      padding: 0;
+    }
+    .briefing-header {
+      position: sticky;
+      top: 0;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 13px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .briefing-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      min-width: 0;
+    }
+    .briefing-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .briefing-ticker {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #64748b;
+      flex-shrink: 0;
+    }
+    .briefing-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .briefing-action-btn {
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .briefing-btn-copy {
+      background: #059669;
+      color: #ffffff;
+    }
+    .briefing-btn-copy:hover {
+      background: #047857;
+    }
+    .briefing-btn-naver {
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .briefing-btn-naver:hover {
+      background: #e2e8f0;
+    }
+    .briefing-close-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      line-height: 1;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .briefing-close-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .briefing-tabs {
+      display: flex;
+      border-bottom: 1px solid #e2e8f0;
+      background: #f8fafc;
+      flex-shrink: 0;
+    }
+    .briefing-tab-btn {
+      flex: 1;
+      padding: 11px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #64748b;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .briefing-tab-btn:hover {
+      color: #334155;
+      background: #f1f5f9;
+    }
+    .briefing-tab-btn.active {
+      color: #2563eb;
+      background: #ffffff;
+      border-bottom-color: #2563eb;
+    }
+    .briefing-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      flex: 1;
+      background: #ffffff;
+    }
+    .briefing-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+    .briefing-refresh-link {
+      background: none;
+      border: none;
+      color: #2563eb;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .briefing-refresh-link:hover {
+      text-decoration: underline;
+    }
+    .briefing-news-item {
+      padding: 12px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .briefing-news-item:first-child {
+      padding-top: 2px;
+    }
+    .briefing-news-item:last-child {
+      border-bottom: none;
+    }
+    .briefing-news-title {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #0f172a;
+      text-decoration: none;
+      line-height: 1.4;
+      margin-bottom: 4px;
+    }
+    .briefing-news-title:hover {
+      color: #2563eb;
+      text-decoration: underline;
+    }
+    .briefing-news-body {
+      font-size: 0.81rem;
+      color: #475569;
+      line-height: 1.5;
+      margin: 0 0 6px 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .briefing-news-meta {
+      font-size: 0.74rem;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .briefing-consensus-box {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .briefing-consensus-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .briefing-consensus-label {
+      font-size: 0.72rem;
+      color: #64748b;
+      font-weight: 600;
+    }
+    .briefing-consensus-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .briefing-research-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .briefing-research-item:last-child {
+      border-bottom: none;
+    }
+    .briefing-finance-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+    .briefing-finance-table th,
+    .briefing-finance-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid #f1f5f9;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .briefing-finance-table th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 700;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .briefing-finance-table th:first-child,
+    .briefing-finance-table td:first-child {
+      text-align: left;
+      font-weight: 600;
+      color: #334155;
+    }
+    .briefing-est-badge {
+      display: inline-block;
+      margin-left: 3px;
+      padding: 0 4px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      border-radius: 4px;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .briefing-val-neg {
+      color: #2563eb;
+      font-weight: 600;
+    }
+    .briefing-val-warn {
+      color: #d97706;
+      font-weight: 600;
+    }
+    .briefing-empty {
+      text-align: center;
+      padding: 36px 16px;
+      color: #64748b;
+      font-size: 0.84rem;
+    }
+    @media (max-width: 640px) {
+      #stock-briefing-modal {
+        align-items: flex-end;
+        padding: 0;
+      }
+      .briefing-modal-content {
+        border-radius: 16px 16px 0 0;
+        max-height: 88vh;
+        height: 85vh;
+      }
+      .briefing-header {
+        padding: 12px 14px;
+      }
+      .briefing-body {
+        padding: 14px;
+      }
+      .briefing-consensus-box {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
   </style>
 </head>
 
@@ -1355,20 +1694,20 @@
               <col style="width: 58px;">
             </colgroup>
             <thead>
-              <tr>
-                <th>등록일</th>
-                <th>종목</th>
-                <th>매수가</th>
-                <th>현재가</th>
-                <th>수익률</th>
-                <th>ADX</th>
-                <th>-DI</th>
-                <th>+DI</th>
-                <th>RSI</th>
-                <th>BB</th>
-                <th>이격도</th>
-                <th>VR</th>
-                <th>상태</th>
+              <tr id="holdings-header-row">
+                <th class="sortable-th" data-sort-key="date" onclick="sortHoldingsBy('date')">등록일<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="name" onclick="sortHoldingsBy('name')">종목<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="buyPrice" onclick="sortHoldingsBy('buyPrice')">매수가<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="currPrice" onclick="sortHoldingsBy('currPrice')">현재가<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="returnRate" onclick="sortHoldingsBy('returnRate')">수익률<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="adx" onclick="sortHoldingsBy('adx')">ADX<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="mdi" onclick="sortHoldingsBy('mdi')">-DI<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="pdi" onclick="sortHoldingsBy('pdi')">+DI<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="rsi" onclick="sortHoldingsBy('rsi')">RSI<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="bb" onclick="sortHoldingsBy('bb')">BB<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="disparity" onclick="sortHoldingsBy('disparity')">이격도<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="vr" onclick="sortHoldingsBy('vr')">VR<span class="sort-indicator">⇅</span></th>
+                <th class="sortable-th" data-sort-key="status" onclick="sortHoldingsBy('status')">상태<span class="sort-indicator">⇅</span></th>
                 <th>삭제</th>
               </tr>
             </thead>
@@ -1630,6 +1969,43 @@
         onclick="applySelectedModalStrategy()">
         <i class="fa-solid fa-check"></i> 전략적용
       </button>
+    </div>
+  </div>
+
+  <!-- Stock Briefing Modal (Clean Report Style) -->
+  <div class="modal-overlay" id="stock-briefing-modal" style="display: none;"
+    onclick="if(event.target === this) closeStockBriefingModal()">
+    <div class="briefing-modal-content">
+      <div class="briefing-header">
+        <div class="briefing-title-wrap">
+          <h2 class="briefing-title" id="briefing-modal-name">종목 브리핑</h2>
+          <span class="briefing-ticker" id="briefing-modal-ticker"></span>
+        </div>
+        <div class="briefing-header-actions">
+          <button type="button" class="briefing-action-btn briefing-btn-copy" id="briefing-copy-btn"
+            onclick="copyStockBriefingPrompt()" title="기술지표·재무·뉴스·리서치를 AI 분석용 프롬프트로 복사">
+            <i class="fa-regular fa-copy"></i> AI 프롬프트
+          </button>
+          <a id="briefing-naver-link" class="briefing-action-btn briefing-btn-naver" href="#" target="_blank"
+            rel="noopener noreferrer" title="네이버페이 증권에서 보기">
+            네이버 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.68rem;"></i>
+          </a>
+          <button type="button" class="briefing-close-btn" onclick="closeStockBriefingModal()" title="닫기">&times;</button>
+        </div>
+      </div>
+
+      <div class="briefing-tabs">
+        <button type="button" class="briefing-tab-btn active" id="briefing-tab-news"
+          onclick="switchBriefingTab('news')">뉴스</button>
+        <button type="button" class="briefing-tab-btn" id="briefing-tab-research"
+          onclick="switchBriefingTab('research')">리서치</button>
+        <button type="button" class="briefing-tab-btn" id="briefing-tab-finance"
+          onclick="switchBriefingTab('finance')">재무</button>
+      </div>
+
+      <div class="briefing-body" id="briefing-modal-body">
+        <div class="briefing-empty">데이터를 불러오는 중...</div>
+      </div>
     </div>
   </div>
 
@@ -3334,6 +3710,432 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       document.getElementById('info-modal').style.display = 'none';
     }
 
+    // =========================================================================
+    // Stock Briefing Modal (Naver News + Research via GAS proxy + Local Finance)
+    // =========================================================================
+    const stockBriefingCache = new Map();
+    let briefingFundamentalsData = null;
+    let briefingFundamentalsPromise = null;
+    let currentBriefingState = {
+      ticker: '',
+      name: '',
+      tab: 'news',
+      data: null,
+      loading: false,
+      error: ''
+    };
+
+    function escapeHtmlAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function ensureBriefingFundamentalsLoaded() {
+      if (briefingFundamentalsData) return briefingFundamentalsData;
+      if (!briefingFundamentalsPromise) {
+        briefingFundamentalsPromise = fetch('data/fundamentals_350.json?v=' + Date.now())
+          .then(res => res.ok ? res.json() : null)
+          .then(json => {
+            briefingFundamentalsData = json;
+            return json;
+          })
+          .catch(() => null)
+          .finally(() => {
+            briefingFundamentalsPromise = null;
+          });
+      }
+      return briefingFundamentalsPromise;
+    }
+
+    function findLatestMetricForTicker(ticker) {
+      const cleanTk = formatTicker(ticker);
+      const lists = [
+        window.latestMetricsCacheData || [],
+        window.latestKosdaqMetricsCacheData || [],
+        window.serverHoldingsStatusData || []
+      ];
+      for (const arr of lists) {
+        const found = arr.find(s => formatTicker(s.Ticker || s.ticker || s.code) === cleanTk);
+        if (found) return found;
+      }
+      return null;
+    }
+
+    async function openStockBriefingModal(ticker, stockName, forceRefresh = false) {
+      const cleanTk = formatTicker(ticker);
+      if (!cleanTk || cleanTk === '-') return;
+
+      const modal = document.getElementById('stock-briefing-modal');
+      const nameEl = document.getElementById('briefing-modal-name');
+      const tickerEl = document.getElementById('briefing-modal-ticker');
+      const naverLink = document.getElementById('briefing-naver-link');
+
+      const displayName = String(stockName || '').trim() || cleanTk;
+      if (nameEl) nameEl.textContent = displayName;
+      if (tickerEl) tickerEl.textContent = `(${cleanTk})`;
+      if (naverLink) naverLink.href = `https://stock.naver.com/domestic/stock/${cleanTk}/total`;
+
+      currentBriefingState.ticker = cleanTk;
+      currentBriefingState.name = displayName;
+      if (!forceRefresh) {
+        currentBriefingState.tab = 'news';
+      }
+      currentBriefingState.error = '';
+
+      if (modal) modal.style.display = 'flex';
+      updateBriefingTabButtons();
+
+      // Load fundamentals in background
+      ensureBriefingFundamentalsLoaded().then(() => {
+        if (currentBriefingState.ticker === cleanTk && currentBriefingState.tab === 'finance') {
+          renderBriefingModalBody();
+        }
+      });
+
+      if (!forceRefresh && stockBriefingCache.has(cleanTk)) {
+        currentBriefingState.data = stockBriefingCache.get(cleanTk);
+        currentBriefingState.loading = false;
+        renderBriefingModalBody();
+        return;
+      }
+
+      currentBriefingState.data = null;
+      currentBriefingState.loading = true;
+      renderBriefingModalBody();
+
+      try {
+        const pin = encodeURIComponent(getStoredPin() || '');
+        const refreshParam = forceRefresh ? '&refresh=1' : '';
+        const url = `${GAS_WEBAPP_URL}?action=stock_briefing&ticker=${encodeURIComponent(cleanTk)}&pin=${pin}${refreshParam}`;
+        const res = await fetch(url);
+        const json = await res.json();
+
+        if (currentBriefingState.ticker !== cleanTk) return; // user switched stock
+
+        if (json && json.success) {
+          stockBriefingCache.set(cleanTk, json);
+          currentBriefingState.data = json;
+          currentBriefingState.loading = false;
+          if (json.stockName && nameEl && displayName === cleanTk) {
+            nameEl.textContent = json.stockName;
+            currentBriefingState.name = json.stockName;
+          }
+        } else {
+          currentBriefingState.loading = false;
+          currentBriefingState.error = (json && json.message) ? json.message : '뉴스·리서치 데이터를 불러오지 못했습니다. (GAS 배포 확인 필요)';
+        }
+      } catch (err) {
+        if (currentBriefingState.ticker !== cleanTk) return;
+        currentBriefingState.loading = false;
+        currentBriefingState.error = '네트워크 오류로 뉴스·리서치를 불러오지 못했습니다.';
+      }
+      renderBriefingModalBody();
+    }
+
+    function closeStockBriefingModal() {
+      const modal = document.getElementById('stock-briefing-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function updateBriefingTabButtons() {
+      ['news', 'research', 'finance'].forEach(t => {
+        const btn = document.getElementById(`briefing-tab-${t}`);
+        if (btn) btn.classList.toggle('active', currentBriefingState.tab === t);
+      });
+    }
+
+    function switchBriefingTab(tab) {
+      currentBriefingState.tab = tab;
+      updateBriefingTabButtons();
+      renderBriefingModalBody();
+    }
+
+    function renderBriefingModalBody() {
+      const body = document.getElementById('briefing-modal-body');
+      if (!body) return;
+      const { ticker, tab, data, loading, error } = currentBriefingState;
+
+      if (tab === 'finance') {
+        const item = briefingFundamentalsData && briefingFundamentalsData.items
+          ? briefingFundamentalsData.items[ticker]
+          : null;
+        if (!briefingFundamentalsData) {
+          body.innerHTML = `<div class="briefing-empty"><i class="fa-solid fa-circle-notch fa-spin" style="margin-right:6px; color:var(--primary);"></i>재무 데이터를 불러오는 중...</div>`;
+          ensureBriefingFundamentalsLoaded().then(() => {
+            if (currentBriefingState.ticker === ticker && currentBriefingState.tab === 'finance') {
+              renderBriefingModalBody();
+            }
+          });
+          return;
+        }
+        if (!item || !item.periods || !item.rows) {
+          body.innerHTML = `<div class="briefing-empty">해당 종목의 연간 재무정보가 없습니다.</div>`;
+          return;
+        }
+        const headCols = item.periods.map(p => {
+          const badge = p.e ? `<span class="briefing-est-badge" title="컨센서스 예상치">E</span>` : '';
+          return `<th>${escapeHtmlAttr(p.label)}${badge}</th>`;
+        }).join('');
+        const negRows = new Set(['영업이익', '당기순이익', '지배주주순이익', '영업이익률', '순이익률', 'ROE', 'EPS']);
+        const rowsHtml = item.rows.map(row => {
+          const cells = row.v.map(val => {
+            const strVal = (val === null || val === undefined || val === '') ? '-' : String(val);
+            let cls = '';
+            if (strVal !== '-') {
+              const num = Number(strVal.replace(/,/g, ''));
+              if (!isNaN(num)) {
+                if (negRows.has(row.name) && num < 0) cls = 'briefing-val-neg';
+                else if (row.name === '부채비율') {
+                  if (num >= 300) cls = 'briefing-val-neg';
+                  else if (num >= 200) cls = 'briefing-val-warn';
+                }
+              }
+            }
+            return `<td class="${cls}">${escapeHtmlAttr(strVal)}</td>`;
+          }).join('');
+          return `<tr><td>${escapeHtmlAttr(row.name)}</td>${cells}</tr>`;
+        }).join('');
+        const updatedAt = briefingFundamentalsData.updated_at ? `기준: ${escapeHtmlAttr(briefingFundamentalsData.updated_at)}` : '';
+        body.innerHTML = `
+          <div class="briefing-meta-bar">
+            <span>단위: 억원, %, 배, 원 · <span class="briefing-est-badge">E</span> 컨센서스</span>
+            <span>${updatedAt}</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="briefing-finance-table">
+              <thead><tr><th>주요재무</th>${headCols}</tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+        return;
+      }
+
+      if (loading) {
+        body.innerHTML = `<div class="briefing-empty"><i class="fa-solid fa-circle-notch fa-spin" style="margin-right:6px; color:var(--primary);"></i>네이버페이 증권에서 최신 정보를 불러오는 중...</div>`;
+        return;
+      }
+
+      if (error || !data) {
+        body.innerHTML = `
+          <div class="briefing-empty">
+            <div style="margin-bottom:10px;">${escapeHtmlAttr(error || '데이터를 불러오지 못했습니다.')}</div>
+            <button type="button" class="briefing-refresh-link" onclick="openStockBriefingModal('${ticker}', '${escapeHtmlAttr(currentBriefingState.name)}', true)">다시 시도</button>
+          </div>
+        `;
+        return;
+      }
+
+      const metaBar = `
+        <div class="briefing-meta-bar">
+          <span>${data.fetchedAt ? `조회: ${escapeHtmlAttr(data.fetchedAt)}` : ''}${data.cached ? ' (캐시)' : ''}</span>
+          <button type="button" class="briefing-refresh-link" onclick="openStockBriefingModal('${ticker}', '${escapeHtmlAttr(currentBriefingState.name)}', true)">새로고침</button>
+        </div>
+      `;
+
+      if (tab === 'news') {
+        const newsList = Array.isArray(data.news) ? data.news : [];
+        if (newsList.length === 0) {
+          body.innerHTML = metaBar + `<div class="briefing-empty">최근 1개월 내 주요 뉴스가 없습니다.</div>`;
+          return;
+        }
+        const itemsHtml = newsList.map(n => {
+          const relatedBadge = (n.relatedCount && n.relatedCount > 1)
+            ? `<span>관련기사 ${n.relatedCount}건</span>` : '';
+          const titleHtml = n.url
+            ? `<a class="briefing-news-title" href="${escapeHtmlAttr(n.url)}" target="_blank" rel="noopener noreferrer">${escapeHtmlAttr(n.title)}</a>`
+            : `<div class="briefing-news-title">${escapeHtmlAttr(n.title)}</div>`;
+          return `
+            <div class="briefing-news-item">
+              ${titleHtml}
+              ${n.body ? `<p class="briefing-news-body">${escapeHtmlAttr(n.body)}</p>` : ''}
+              <div class="briefing-news-meta">
+                <span>${escapeHtmlAttr(n.officeName || '뉴스')}</span>
+                <span>·</span>
+                <span>${escapeHtmlAttr(n.date || '')}</span>
+                ${relatedBadge ? `<span>·</span>${relatedBadge}` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+        body.innerHTML = metaBar + itemsHtml;
+        return;
+      }
+
+      if (tab === 'research') {
+        const cons = data.consensus;
+        const metric = findLatestMetricForTicker(ticker);
+        const currPrice = metric ? Number(metric.ClosePrice || metric.close || metric.CurrPrice || 0) : 0;
+        let consensusHtml = '';
+        if (cons && (cons.priceTargetMean || cons.recommMean)) {
+          const targetNum = cons.priceTargetMean ? Number(String(cons.priceTargetMean).replace(/,/g, '')) : 0;
+          let upsideStr = '-';
+          let upsideColor = '#0f172a';
+          if (targetNum > 0 && currPrice > 0) {
+            const pct = ((targetNum - currPrice) / currPrice) * 100;
+            upsideStr = (pct > 0 ? '+' : '') + pct.toFixed(1) + '%';
+            upsideColor = pct > 0 ? '#dc2626' : (pct < 0 ? '#2563eb' : '#0f172a');
+          }
+          const recommNum = Number(cons.recommMean);
+          let recommLabel = cons.recommMean || '-';
+          if (!isNaN(recommNum) && recommNum > 0) {
+            const txt = recommNum >= 4.0 ? '매수' : (recommNum >= 3.0 ? '중립' : '매도');
+            recommLabel = `${recommNum.toFixed(2)} (${txt})`;
+          }
+          consensusHtml = `
+            <div class="briefing-consensus-box">
+              <div class="briefing-consensus-item">
+                <span class="briefing-consensus-label">목표주가 컨센서스</span>
+                <span class="briefing-consensus-val">${cons.priceTargetMean ? escapeHtmlAttr(cons.priceTargetMean) + '원' : '-'}</span>
+              </div>
+              <div class="briefing-consensus-item">
+                <span class="briefing-consensus-label">현재가 대비 괴리율</span>
+                <span class="briefing-consensus-val" style="color:${upsideColor};">${upsideStr}</span>
+              </div>
+              <div class="briefing-consensus-item">
+                <span class="briefing-consensus-label">투자의견 (5점 만점)</span>
+                <span class="briefing-consensus-val">${escapeHtmlAttr(recommLabel)}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const researches = Array.isArray(data.researches) ? data.researches : [];
+        let listHtml = '';
+        if (researches.length === 0) {
+          listHtml = `<div class="briefing-empty">최근 등록된 증권사 리포트가 없습니다.</div>`;
+        } else {
+          listHtml = researches.map(r => {
+            const titleHtml = r.url
+              ? `<a class="briefing-news-title" style="margin-bottom:2px;" href="${escapeHtmlAttr(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtmlAttr(r.title)}</a>`
+              : `<div class="briefing-news-title" style="margin-bottom:2px;">${escapeHtmlAttr(r.title)}</div>`;
+            return `
+              <div class="briefing-research-item">
+                <div style="min-width:0; flex:1;">
+                  ${titleHtml}
+                  <div class="briefing-news-meta">
+                    <span>${escapeHtmlAttr(r.broker || '증권사')}</span>
+                    <span>·</span>
+                    <span>${escapeHtmlAttr(r.date || '')}</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+        body.innerHTML = metaBar + consensusHtml + listHtml;
+      }
+    }
+
+    async function copyStockBriefingPrompt() {
+      const { ticker, name, data } = currentBriefingState;
+      if (!ticker) return;
+      await ensureBriefingFundamentalsLoaded();
+
+      const metric = findLatestMetricForTicker(ticker);
+      const fundItem = briefingFundamentalsData && briefingFundamentalsData.items
+        ? briefingFundamentalsData.items[ticker]
+        : null;
+
+      const lines = [];
+      lines.push(`[종목 분석 요청] ${name} (${ticker})`);
+      lines.push('');
+
+      if (metric) {
+        const close = Number(metric.ClosePrice || metric.close || metric.CurrPrice || 0);
+        const adx = formatDec(metric.ADX || metric.adx);
+        const mdi = formatDec(metric.Minus_DI || metric.minus_di);
+        const pdi = formatDec(metric.Plus_DI || metric.plus_di);
+        const rsi = formatDec(metric.RSI || metric.rsi);
+        const bb = formatDec(metric.b_band_pct !== undefined ? metric.b_band_pct : (metric.BB_Pct !== undefined ? metric.BB_Pct : metric['BB_%b']));
+        const disp = metric.Disparity20 !== undefined ? formatDec(metric.Disparity20, 1) + '%' : '-';
+        const vr = metric.VolumeRatio !== undefined ? formatDec(metric.VolumeRatio, 0) + '%' : '-';
+        lines.push('1. 현재가 및 기술적 지표');
+        lines.push(`- 현재가: ${close > 0 ? close.toLocaleString() + '원' : '-'} | ADX: ${adx} (-DI: ${mdi}, +DI: ${pdi}) | RSI: ${rsi} | BB: ${bb} | 이격도(20): ${disp} | VR: ${vr}`);
+        lines.push('');
+      }
+
+      if (fundItem && fundItem.periods && fundItem.rows) {
+        const pLabels = fundItem.periods.map(p => p.label + (p.e ? '(E)' : '')).join(' / ');
+        lines.push(`2. 연간 재무 추이 (${pLabels})`);
+        const keyRows = ['매출액', '영업이익', '당기순이익', '영업이익률', 'ROE', '부채비율', 'PER', 'PBR'];
+        fundItem.rows.forEach(r => {
+          if (keyRows.includes(r.name)) {
+            lines.push(`- ${r.name}: ${r.v.join(' / ')}`);
+          }
+        });
+        lines.push('');
+      }
+
+      if (data && data.consensus && (data.consensus.priceTargetMean || data.consensus.recommMean)) {
+        lines.push('3. 증권사 컨센서스 및 최근 리포트');
+        lines.push(`- 목표주가 평균: ${data.consensus.priceTargetMean || '-'}원 | 투자의견: ${data.consensus.recommMean || '-'} / 5.0`);
+        (data.researches || []).forEach(r => {
+          lines.push(`- [${r.date}] (${r.broker}) ${r.title}`);
+        });
+        lines.push('');
+      } else if (data && data.researches && data.researches.length > 0) {
+        lines.push('3. 최근 증권사 리포트');
+        data.researches.forEach(r => {
+          lines.push(`- [${r.date}] (${r.broker}) ${r.title}`);
+        });
+        lines.push('');
+      }
+
+      if (data && data.news && data.news.length > 0) {
+        lines.push('4. 최근 주요 뉴스');
+        data.news.slice(0, 8).forEach(n => {
+          lines.push(`- [${n.date}] (${n.officeName}) ${n.title}`);
+          if (n.body) lines.push(`  요약: ${n.body}`);
+        });
+        lines.push('');
+      }
+
+      lines.push('---');
+      lines.push('위 데이터를 바탕으로 퀀트 스윙 매매 관점에서 아래 4가지를 간결하게 분석해 줘:');
+      lines.push('1) 지뢰 체크 신호등: 🟢양호(단순 조정) / 🟡주의(이슈 확인) / 🔴위험(구조적 악재·유증·어닝쇼크 등 회피)');
+      lines.push('2) 최근 주가 움직임의 핵심 배경 및 모멘텀 (3줄 이내)');
+      lines.push('3) 실적·컨센서스 흐름 평가');
+      lines.push('4) 매수 전 반드시 경계해야 할 가장 치명적인 리스크 2가지');
+
+      const promptText = lines.join('\n');
+      try {
+        await navigator.clipboard.writeText(promptText);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = promptText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+
+      const btn = document.getElementById('briefing-copy-btn');
+      if (btn) {
+        const origHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> 복사됨';
+        setTimeout(() => { btn.innerHTML = origHtml; }, 1600);
+      }
+      if (typeof showToast === 'function') {
+        showToast(`${name} AI 분석용 프롬프트가 복사되었습니다.`);
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const bm = document.getElementById('stock-briefing-modal');
+        if (bm && bm.style.display === 'flex') {
+          closeStockBriefingModal();
+        }
+      }
+    });
+
     let confirmResolve = null;
     function showConfirmModal(title, msg) {
       document.getElementById('confirm-modal-title').textContent = title;
@@ -3669,7 +4471,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         return `
           <tr>
             <td style="text-align:center;"><span style="color:var(--text-sub); font-size:0.85rem; font-weight:500;">${formatShortDate(item.Date || item.date || item.Timestamp)}</span></td>
-            <td style="padding-left: 16px;"><strong>${item.Name || item.name}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${ticker})</span></td>
+            <td style="padding-left: 16px;"><strong class="stock-name-link" onclick="openStockBriefingModal('${ticker}', '${name}')" title="클릭 시 뉴스·리서치·재무 브리핑 보기">${item.Name || item.name}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${ticker})</span></td>
             <td style="text-align:center;"><span class="badge ${tierClass}" onclick="${badgeClick}" title="${badgeTitle}">${stageText}</span></td>
             <td style="text-align:center;"><span style="font-size:0.85rem; font-weight:700; color:#475569;">${rankText}</span></td>
             <td style="text-align:center;"><span style="font-size:0.85rem; font-weight:700; color:${aiColor};">${aiProbText}</span></td>
@@ -3739,7 +4541,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
 
         return `
           <tr>
-            <td style="padding-left: 16px;"><strong>${item.Name || item.name}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${ticker})</span></td>
+            <td style="padding-left: 16px;"><strong class="stock-name-link" onclick="openStockBriefingModal('${ticker}', '${name}')" title="클릭 시 뉴스·리서치·재무 브리핑 보기">${item.Name || item.name}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${ticker})</span></td>
             <td style="text-align:center;"><strong style="color: ${Number(item.ADX || item.adx) >= 30 ? 'var(--accent-cyan)' : 'inherit'}">${currAdx}</strong></td>
             <td style="text-align:center;">${currMdi}</td>
             <td style="text-align:center;">${currPdi}</td>
@@ -3824,7 +4626,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
 
         return `
           <tr>
-            <td style="padding-left: 16px;"><strong>${item.Name || item.name}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${ticker})</span></td>
+            <td style="padding-left: 16px;"><strong class="stock-name-link" onclick="openStockBriefingModal('${ticker}', '${name}')" title="클릭 시 뉴스·리서치·재무 브리핑 보기">${item.Name || item.name}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${ticker})</span></td>
             <td style="text-align:center;"><strong style="color: ${Number(item.ADX || item.adx) >= 30 ? 'var(--accent-cyan)' : 'inherit'}">${currAdx}</strong></td>
             <td style="text-align:center;">${currMdi}</td>
             <td style="text-align:center;">${currPdi}</td>
@@ -3859,13 +4661,45 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       renderKosdaqStocks(filtered);
     }
 
+    let holdingsSortState = { key: null, dir: 'desc' };
+    let lastHoldingsRenderArgs = null;
+
+    function updateHoldingsSortHeaders() {
+      const row = document.getElementById('holdings-header-row');
+      if (!row) return;
+      row.querySelectorAll('th.sortable-th').forEach(th => {
+        const key = th.getAttribute('data-sort-key');
+        const ind = th.querySelector('.sort-indicator');
+        const isActive = (key === holdingsSortState.key);
+        th.classList.toggle('sort-active', isActive);
+        if (ind) {
+          ind.textContent = isActive ? (holdingsSortState.dir === 'asc' ? '▲' : '▼') : '⇅';
+        }
+      });
+    }
+
+    function sortHoldingsBy(key) {
+      if (holdingsSortState.key === key) {
+        holdingsSortState.dir = (holdingsSortState.dir === 'desc') ? 'asc' : 'desc';
+      } else {
+        holdingsSortState.key = key;
+        holdingsSortState.dir = (key === 'name' || key === 'status') ? 'asc' : 'desc';
+      }
+      updateHoldingsSortHeaders();
+      if (lastHoldingsRenderArgs) {
+        renderHoldings(lastHoldingsRenderArgs.list, lastHoldingsRenderArgs.metricsList, lastHoldingsRenderArgs.statusList);
+      }
+    }
+
     function renderHoldings(list, metricsList = [], statusList = []) {
+      lastHoldingsRenderArgs = { list, metricsList, statusList };
       const tbody = document.getElementById('holdings-body');
       if (!list || list.length === 0) {
         tbody.innerHTML = `<tr><td colspan="14" style="text-align:center; color:var(--text-sub); padding:24px;">매수 등록된 보유 종목이 없습니다.</td></tr>`;
         return;
       }
-      tbody.innerHTML = list.map(item => {
+
+      const preparedRows = list.map(item => {
         const rawTicker = formatTicker(item.Ticker || item.ticker || item.code || '');
         const rawName = String(item.Name || item.name || '').trim();
 
@@ -3889,10 +4723,21 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
 
         const buyPrice = Number(item.BuyPrice || item.buyPrice || 0);
         const currPrice = metric ? Number(metric.ClosePrice || metric.close || metric.CurrPrice || metric.currPrice || 0) : 0;
-        const adx = formatDec(metric ? (metric.ADX || metric.adx || '-') : '-');
-        const pdi = formatDec(metric ? (metric.Plus_DI || metric.plus_di || metric.plusDi || '-') : '-');
-        const mdi = formatDec(metric ? (metric.Minus_DI || metric.minus_di || metric.minusDi || '-') : '-');
-        const rsi = formatDec(metric ? (metric.RSI || metric.rsi || '-') : '-');
+
+        const rawAdx = metric ? (metric.ADX !== undefined ? metric.ADX : metric.adx) : undefined;
+        const rawPdi = metric ? (metric.Plus_DI !== undefined ? metric.Plus_DI : (metric.plus_di !== undefined ? metric.plus_di : metric.plusDi)) : undefined;
+        const rawMdi = metric ? (metric.Minus_DI !== undefined ? metric.Minus_DI : (metric.minus_di !== undefined ? metric.minus_di : metric.minusDi)) : undefined;
+        const rawRsi = metric ? (metric.RSI !== undefined ? metric.RSI : metric.rsi) : undefined;
+
+        const adx = formatDec(rawAdx !== undefined ? rawAdx : '-');
+        const pdi = formatDec(rawPdi !== undefined ? rawPdi : '-');
+        const mdi = formatDec(rawMdi !== undefined ? rawMdi : '-');
+        const rsi = formatDec(rawRsi !== undefined ? rawRsi : '-');
+
+        const adxVal = (rawAdx !== undefined && rawAdx !== null && rawAdx !== '') ? Number(rawAdx) : NaN;
+        const pdiVal = (rawPdi !== undefined && rawPdi !== null && rawPdi !== '') ? Number(rawPdi) : NaN;
+        const mdiVal = (rawMdi !== undefined && rawMdi !== null && rawMdi !== '') ? Number(rawMdi) : NaN;
+        const rsiVal = (rawRsi !== undefined && rawRsi !== null && rawRsi !== '') ? Number(rawRsi) : NaN;
 
         const rawBB = metric ? (metric.b_band_pct !== undefined ? metric.b_band_pct : (metric.BB_Pct !== undefined ? metric.BB_Pct : (metric.bBandPct || metric['BB_%b']))) : undefined;
         const bBandPctVal = (rawBB !== undefined && rawBB !== null && rawBB !== '') ? Number(rawBB) : NaN;
@@ -3914,7 +4759,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
 
         const rawVR = metric ? (metric.VolumeRatio !== undefined ? metric.VolumeRatio : (metric.volume_ratio !== undefined ? metric.volume_ratio : (metric.VR !== undefined ? metric.VR : metric.vr))) : (item.VolumeRatio !== undefined ? item.VolumeRatio : item.volume_ratio);
         const vrStr = (rawVR !== undefined && rawVR !== null && rawVR !== '' && !isNaN(Number(rawVR))) ? formatDec(rawVR, 0) + '%' : '-';
-        const vrNum = Number(rawVR);
+        const vrNum = (rawVR !== undefined && rawVR !== null && rawVR !== '') ? Number(rawVR) : NaN;
         const vrColor = (!isNaN(vrNum) && vrNum >= 150) ? 'var(--accent-warning)' : 'inherit';
 
         const rawStatus = String(statusItem ? (statusItem.SignalLevel || statusItem.Status || statusItem.signalLevel || '보유유지') : '보유유지').trim();
@@ -3930,31 +4775,52 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         else if (statusText.includes('전략매수') || statusText.includes('매수')) badgeClass = 'badge-t1';
         else { badgeClass = 'badge-neutral'; }
 
+        let returnRateVal = NaN;
         let returnRateStr = '-';
         let returnRateColor = 'inherit';
         if (buyPrice > 0 && currPrice > 0) {
-          const rate = ((currPrice - buyPrice) / buyPrice) * 100;
-          returnRateColor = rate > 0 ? 'var(--accent-red)' : rate < 0 ? 'var(--accent-blue)' : 'inherit';
-          returnRateStr = (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
+          returnRateVal = ((currPrice - buyPrice) / buyPrice) * 100;
+          returnRateColor = returnRateVal > 0 ? 'var(--accent-red)' : returnRateVal < 0 ? 'var(--accent-blue)' : 'inherit';
+          returnRateStr = (returnRateVal > 0 ? '+' : '') + returnRateVal.toFixed(2) + '%';
         }
 
         const detailsText = statusItem ? (statusItem.Details || statusItem.details || '-') : '-';
         const escapedDetails = String(detailsText).replace(/'/g, "\\'").replace(/"/g, "&quot;");
+        const escapedName = displayName.replace(/'/g, "\\'");
 
         const isScaleIn = (statusText === '물타기');
         const isKeep = (statusText === '보유유지');
         const hBadgeClick = isScaleIn
-          ? `quickRegister('${displayName.replace(/'/g, "\\'")}', '${displayTicker}', ${buyPrice})`
-          : (isKeep ? '' : `showDetailsModal('${displayName.replace(/'/g, "\\'")}', '${statusText}', '${escapedDetails}', '${badgeClass}')`);
+          ? `quickRegister('${escapedName}', '${displayTicker}', ${buyPrice})`
+          : (isKeep ? '' : `showDetailsModal('${escapedName}', '${statusText}', '${escapedDetails}', '${badgeClass}')`);
         const hBadgeTitle = isScaleIn
           ? '클릭 시 물타기 체결/평단가 수정'
           : (isKeep ? '' : '클릭 시 감시 사유 확인');
         const cursorStyle = isKeep ? 'cursor: default;' : 'cursor: pointer;';
 
-        return `
+        const rawDate = item.DateAdded || item.date || '';
+        const dateTs = rawDate ? new Date(rawDate).getTime() : NaN;
+
+        return {
+          sortVals: {
+            date: !isNaN(dateTs) ? dateTs : NaN,
+            name: displayName,
+            buyPrice: buyPrice > 0 ? buyPrice : NaN,
+            currPrice: currPrice > 0 ? currPrice : NaN,
+            returnRate: returnRateVal,
+            adx: adxVal,
+            mdi: mdiVal,
+            pdi: pdiVal,
+            rsi: rsiVal,
+            bb: bBandPctVal,
+            disparity: dispVal,
+            vr: vrNum,
+            status: statusText
+          },
+          html: `
           <tr>
-            <td style="text-align:center;"><span style="color:var(--text-sub); font-size:0.85rem;">${formatDateOnly(item.DateAdded || item.date)}</span></td>
-            <td style="padding-left: 16px;"><strong>${displayName}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${displayTicker})</span></td>
+            <td style="text-align:center;"><span style="color:var(--text-sub); font-size:0.85rem;">${formatDateOnly(rawDate)}</span></td>
+            <td style="padding-left: 16px;"><strong class="stock-name-link" onclick="openStockBriefingModal('${displayTicker}', '${escapedName}')" title="클릭 시 뉴스·리서치·재무 브리핑 보기">${displayName}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${displayTicker})</span></td>
             <td style="text-align:right; padding-right: 14px;">${buyPrice > 0 ? buyPrice.toLocaleString() + ' 원' : '-'}</td>
             <td style="text-align:right; padding-right: 14px;">${currPrice > 0 ? currPrice.toLocaleString() + ' 원' : '-'}</td>
             <td style="text-align:center;"><strong style="color:${returnRateColor}">${returnRateStr}</strong></td>
@@ -3967,9 +4833,30 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
             <td style="text-align:center;"><span style="color: ${vrColor}">${vrStr}</span></td>
             <td style="text-align:center;"><span class="badge ${badgeClass}" ${hBadgeClick ? `onclick="${hBadgeClick}"` : ''} ${hBadgeTitle ? `title="${hBadgeTitle}"` : ''} style="${cursorStyle}">${statusText}</span></td>
             <td style="text-align:center;"><button style="background:none; border:none; color:var(--accent-red); cursor:pointer;" onclick="deleteHolding('${rawTicker !== '-' ? rawTicker : rawName}')" title="보유 종목 삭제"><i class="fa-solid fa-trash"></i></button></td>
-          </tr>
-        `;
-      }).join('');
+          </tr>`
+        };
+      });
+
+      if (holdingsSortState.key) {
+        const k = holdingsSortState.key;
+        const mult = holdingsSortState.dir === 'asc' ? 1 : -1;
+        preparedRows.sort((a, b) => {
+          const va = a.sortVals[k];
+          const vb = b.sortVals[k];
+          if (typeof va === 'string' || typeof vb === 'string') {
+            return String(va || '').localeCompare(String(vb || ''), 'ko') * mult;
+          }
+          const aValid = (typeof va === 'number' && !isNaN(va));
+          const bValid = (typeof vb === 'number' && !isNaN(vb));
+          if (!aValid && !bValid) return 0;
+          if (!aValid) return 1;
+          if (!bValid) return -1;
+          return (va - vb) * mult;
+        });
+      }
+
+      updateHoldingsSortHeaders();
+      tbody.innerHTML = preparedRows.map(r => r.html).join('');
     }
 
     function renderSellSignals(list) {
@@ -4062,7 +4949,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         return `
           <tr>
             <td style="text-align:center;"><span style="color:var(--text-sub); font-size:0.85rem; font-weight:500;">${formatShortDate(item.Date || item.date || item.Timestamp)}</span></td>
-            <td style="padding-left: 16px;"><strong>${item.Name || item.name}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${ticker})</span></td>
+            <td style="padding-left: 16px;"><strong class="stock-name-link" onclick="openStockBriefingModal('${ticker}', '${String(item.Name || item.name || '').replace(/'/g, "\\'")}')" title="클릭 시 뉴스·리서치·재무 브리핑 보기">${item.Name || item.name}</strong> <span style="font-size:0.8rem; color:var(--text-sub);">(${ticker})</span></td>
             <td style="text-align:right; padding-right: 14px;">${Number(item.BuyPrice || item.buyPrice || 0).toLocaleString()} 원</td>
             <td style="text-align:right; padding-right: 14px;">${Number(item.CurrPrice || item.currPrice || 0).toLocaleString()} 원</td>
             <td style="text-align:center;"><strong style="color:${rateColor}">${rateSign}${rate.toFixed(2)}%</strong></td>

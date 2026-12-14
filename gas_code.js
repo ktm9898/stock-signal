@@ -107,6 +107,21 @@ function doGet(e) {
     })).setMimeType(ContentService.MimeType.JSON);
   }
 
+  if (action === "stock_briefing") {
+    const rawTicker = String(e.parameter.ticker || "").trim().toUpperCase();
+    const ticker = /^\d+$/.test(rawTicker) ? rawTicker.padStart(6, "0") : rawTicker;
+    if (!ticker || !/^[0-9A-Z]{6}$/.test(ticker)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        message: "유효한 6자리 종목코드가 필요합니다."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    const forceRefresh = String(e.parameter.refresh || "") === "1";
+    const result = fetchNaverStockBriefing_(ticker, forceRefresh);
+    return ContentService.createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (action === "set_active_strategy_slot") {
     const slotId = parseInt(e.parameter.slotId || "1", 10);
     
@@ -908,4 +923,182 @@ function syncActiveStrategyToSheet(slotId) {
       sheet.getRange(2, isActiveColIdx, activeFlags.length, 1).setValues(activeFlags);
     }
   }
+}
+
+/**
+ * 네이버페이 증권 모바일 API에서 종목별 최근 뉴스(1개월/최대 10건)와
+ * 리서치(컨센서스 + 최근 3개월 증권사 리포트 최대 5건)를 실시간 조회합니다.
+ * ScriptCache에 20분간 캐싱하여 중복 호출을 최소화합니다.
+ */
+function fetchNaverStockBriefing_(ticker, forceRefresh) {
+  const cacheKey = "stock_briefing_v1_" + ticker;
+  const cache = CacheService.getScriptCache();
+
+  if (!forceRefresh) {
+    try {
+      const cached = cache.get(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        parsed.cached = true;
+        return parsed;
+      }
+    } catch (e) {
+      Logger.log("Briefing cache read error: " + e.message);
+    }
+  }
+
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    "Referer": "https://m.stock.naver.com/"
+  };
+
+  const newsUrl = "https://m.stock.naver.com/api/news/stock/" + ticker + "?pageSize=15&page=1";
+  const integrationUrl = "https://m.stock.naver.com/api/stock/" + ticker + "/integration";
+
+  const now = new Date();
+  const newsCutoffMs = now.getTime() - (30 * 24 * 60 * 60 * 1000);
+  const researchCutoffMs = now.getTime() - (90 * 24 * 60 * 60 * 1000);
+
+  let newsList = [];
+  let researchList = [];
+  let consensus = null;
+  let stockName = "";
+  let warnings = [];
+
+  try {
+    const responses = UrlFetchApp.fetchAll([
+      { url: newsUrl, headers: headers, muteHttpExceptions: true },
+      { url: integrationUrl, headers: headers, muteHttpExceptions: true }
+    ]);
+
+    // 1. Parse News (clusters -> representative item per cluster)
+    const newsRes = responses[0];
+    if (newsRes.getResponseCode() === 200) {
+      const rawNews = JSON.parse(newsRes.getContentText() || "[]");
+      const allNews = [];
+      if (Array.isArray(rawNews)) {
+        rawNews.forEach(function (cluster) {
+          const items = (cluster && Array.isArray(cluster.items)) ? cluster.items : [];
+          if (items.length === 0) return;
+          const top = items[0];
+          const dtStr = String(top.datetime || "");
+          let dtMs = 0;
+          let formattedDate = "";
+          if (dtStr.length >= 8) {
+            const y = parseInt(dtStr.slice(0, 4), 10);
+            const m = parseInt(dtStr.slice(4, 6), 10) - 1;
+            const d = parseInt(dtStr.slice(6, 8), 10);
+            const hh = dtStr.length >= 10 ? parseInt(dtStr.slice(8, 10), 10) : 0;
+            const mm = dtStr.length >= 12 ? parseInt(dtStr.slice(10, 12), 10) : 0;
+            dtMs = new Date(y, m, d, hh, mm).getTime();
+            formattedDate = dtStr.slice(0, 4) + "." + dtStr.slice(4, 6) + "." + dtStr.slice(6, 8)
+              + (dtStr.length >= 12 ? (" " + dtStr.slice(8, 10) + ":" + dtStr.slice(10, 12)) : "");
+          }
+          const cleanBody = String(top.body || "").replace(/\s+/g, " ").trim();
+          const url = top.mobileNewsUrl || (top.officeId && top.articleId ? ("https://n.news.naver.com/mnews/article/" + top.officeId + "/" + top.articleId) : "");
+          allNews.push({
+            title: String(top.titleFull || top.title || "").trim(),
+            body: cleanBody,
+            officeName: String(top.officeName || "").trim(),
+            date: formattedDate,
+            ts: dtMs,
+            url: url,
+            relatedCount: Number(cluster.total || items.length || 1)
+          });
+        });
+      }
+      const recentNews = allNews.filter(function (n) { return !n.ts || n.ts >= newsCutoffMs; });
+      newsList = (recentNews.length > 0 ? recentNews : allNews).slice(0, 10).map(function (n) {
+        return {
+          title: n.title,
+          body: n.body,
+          officeName: n.officeName,
+          date: n.date,
+          url: n.url,
+          relatedCount: n.relatedCount
+        };
+      });
+    } else {
+      warnings.push("뉴스 조회 실패 (HTTP " + newsRes.getResponseCode() + ")");
+    }
+
+    // 2. Parse Integration (Consensus + Researches)
+    const intRes = responses[1];
+    if (intRes.getResponseCode() === 200) {
+      const intData = JSON.parse(intRes.getContentText() || "{}");
+      stockName = String(intData.stockName || "").trim();
+
+      if (intData.consensusInfo && typeof intData.consensusInfo === "object") {
+        consensus = {
+          priceTargetMean: intData.consensusInfo.priceTargetMean || "",
+          recommMean: intData.consensusInfo.recommMean || "",
+          createDate: intData.consensusInfo.createDate || ""
+        };
+      }
+
+      const rawResearches = Array.isArray(intData.researches) ? intData.researches : [];
+      const allResearches = rawResearches.map(function (r) {
+        const wdt = String(r.wdt || "");
+        let dtMs = 0;
+        let formattedDate = wdt;
+        if (wdt.length === 8) {
+          const y = parseInt(wdt.slice(0, 4), 10);
+          const m = parseInt(wdt.slice(4, 6), 10) - 1;
+          const d = parseInt(wdt.slice(6, 8), 10);
+          dtMs = new Date(y, m, d).getTime();
+          formattedDate = wdt.slice(0, 4) + "." + wdt.slice(4, 6) + "." + wdt.slice(6, 8);
+        }
+        return {
+          id: r.id || "",
+          title: String(r.tit || "").trim(),
+          broker: String(r.bnm || "").trim(),
+          date: formattedDate,
+          ts: dtMs,
+          url: r.id ? ("https://m.stock.naver.com/domestic/stock/" + ticker + "/research/company/" + r.id) : ""
+        };
+      });
+      const recentResearches = allResearches.filter(function (r) { return !r.ts || r.ts >= researchCutoffMs; });
+      researchList = (recentResearches.length > 0 ? recentResearches : allResearches).slice(0, 5).map(function (r) {
+        return {
+          title: r.title,
+          broker: r.broker,
+          date: r.date,
+          url: r.url
+        };
+      });
+    } else {
+      warnings.push("리서치 조회 실패 (HTTP " + intRes.getResponseCode() + ")");
+    }
+  } catch (err) {
+    return {
+      success: false,
+      ticker: ticker,
+      message: "네이버 증권 조회 중 오류: " + err.message,
+      naverUrl: "https://stock.naver.com/domestic/stock/" + ticker + "/total"
+    };
+  }
+
+  const payload = {
+    success: true,
+    ticker: ticker,
+    stockName: stockName,
+    fetchedAt: Utilities.formatDate(now, "Asia/Seoul", "yyyy-MM-dd HH:mm"),
+    cached: false,
+    consensus: consensus,
+    news: newsList,
+    researches: researchList,
+    warnings: warnings,
+    naverUrl: "https://stock.naver.com/domestic/stock/" + ticker + "/total"
+  };
+
+  try {
+    const serialized = JSON.stringify(payload);
+    if (serialized.length < 90000) {
+      cache.put(cacheKey, serialized, 1200); // 20분 캐시
+    }
+  } catch (e) {
+    Logger.log("Briefing cache write skipped: " + e.message);
+  }
+
+  return payload;
 }
