@@ -1601,6 +1601,52 @@
         padding-right: 6px !important;
       }
     }
+
+    /* Signal Table Pagination (50 items per page) */
+    .signal-pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 14px 8px 4px;
+    }
+    .signal-page-btn {
+      min-width: 32px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .signal-page-btn:hover:not(:disabled) {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .signal-page-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .signal-page-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    .signal-page-info {
+      font-size: 0.76rem;
+      color: #64748b;
+      margin-left: 6px;
+      white-space: nowrap;
+    }
   </style>
 </head>
 
@@ -1772,6 +1818,7 @@
             </tbody>
           </table>
         </div>
+        <div id="buy-candidates-pagination" class="signal-pagination" style="display: none;"></div>
       </div>
 
       <!-- Tab 2: Sell Signals History -->
@@ -1821,6 +1868,7 @@
             </tbody>
           </table>
         </div>
+        <div id="sell-signals-pagination" class="signal-pagination" style="display: none;"></div>
       </div>
 
       <!-- Tab 3: User Holdings -->
@@ -4676,7 +4724,69 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       return num.toFixed(decimals);
     }
 
-    function renderBuyCandidates(list, lastTime = "") {
+    const SIGNAL_PAGE_SIZE = 50;
+    const signalPaginationState = {
+      buy: { page: 1, args: null },
+      sell: { page: 1, args: null }
+    };
+
+    function renderSignalPaginationBar(containerId, kind, currentPage, totalItems) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const totalPages = Math.ceil(totalItems / SIGNAL_PAGE_SIZE);
+      if (totalPages <= 1) {
+        container.style.display = 'none';
+        container.innerHTML = '';
+        return;
+      }
+
+      const startIdx = (currentPage - 1) * SIGNAL_PAGE_SIZE + 1;
+      const endIdx = Math.min(currentPage * SIGNAL_PAGE_SIZE, totalItems);
+
+      const pages = [];
+      for (let p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
+          pages.push(p);
+        } else if (pages[pages.length - 1] !== '...') {
+          pages.push('...');
+        }
+      }
+
+      const pageButtonsHtml = pages.map(p => {
+        if (p === '...') {
+          return `<span style="color:#94a3b8; font-size:0.8rem; padding:0 2px;">…</span>`;
+        }
+        const activeCls = (p === currentPage) ? ' active' : '';
+        return `<button type="button" class="signal-page-btn${activeCls}" onclick="goSignalPage('${kind}', ${p})">${p}</button>`;
+      }).join('');
+
+      container.style.display = 'flex';
+      container.innerHTML = `
+        <button type="button" class="signal-page-btn" ${currentPage <= 1 ? 'disabled' : ''} onclick="goSignalPage('${kind}', ${currentPage - 1})">‹ 이전</button>
+        ${pageButtonsHtml}
+        <button type="button" class="signal-page-btn" ${currentPage >= totalPages ? 'disabled' : ''} onclick="goSignalPage('${kind}', ${currentPage + 1})">다음 ›</button>
+        <span class="signal-page-info">${startIdx}–${endIdx} / ${totalItems}</span>
+      `;
+    }
+
+    function goSignalPage(kind, page) {
+      const state = signalPaginationState[kind];
+      if (!state || !state.args) return;
+      state.page = Math.max(1, page);
+      if (kind === 'buy') {
+        renderBuyCandidates(state.args[0], state.args[1], true);
+        const tabEl = document.getElementById('buy-candidates-tab');
+        if (tabEl) tabEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (kind === 'sell') {
+        renderSellSignals(state.args[0], true);
+        const tabEl = document.getElementById('sell-signals-tab');
+        if (tabEl) tabEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function renderBuyCandidates(list, lastTime = "", preservePage = false) {
+      signalPaginationState.buy.args = [list, lastTime];
+      if (!preservePage) signalPaginationState.buy.page = 1;
       const tbody = document.getElementById('buy-candidates-body');
       if (!tbody) return;
       let timeLabel = "";
@@ -4687,6 +4797,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         timeLabel = formatShortDate(lastLog.Timestamp || lastLog.date || '');
       }
       if (!list || list.length === 0) {
+        renderSignalPaginationBar('buy-candidates-pagination', 'buy', 1, 0);
         tbody.innerHTML = `<tr><td colspan="14" style="text-align:center; color:var(--text-sub); padding:32px 20px; font-size:0.9rem;">
           <i class="fa-regular fa-circle-check" style="margin-right:6px; color:#22c55e;"></i>
           ${timeLabel ? `[${timeLabel}] ` : ''}전체 350개 종목 검사 완료. 현재 선택된 전략 조건에 부합하는 매수 신호 종목이 없습니다.
@@ -4859,7 +4970,13 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         }
         return 0;
       });
-      tbody.innerHTML = reversedList.map(item => {
+      const buyTotalPages = Math.max(1, Math.ceil(reversedList.length / SIGNAL_PAGE_SIZE));
+      if (signalPaginationState.buy.page > buyTotalPages) signalPaginationState.buy.page = buyTotalPages;
+      const buyPage = signalPaginationState.buy.page;
+      const pagedBuyList = reversedList.slice((buyPage - 1) * SIGNAL_PAGE_SIZE, buyPage * SIGNAL_PAGE_SIZE);
+      renderSignalPaginationBar('buy-candidates-pagination', 'buy', buyPage, reversedList.length);
+
+      tbody.innerHTML = pagedBuyList.map(item => {
         const rawStage = String(item.Stage || item.stage || item.Tier || item.tier || '전략매수');
         let stageText = '전략매수';
         let tierClass = 'badge-t1';
@@ -5320,10 +5437,13 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       tbody.innerHTML = preparedRows.map(r => r.html).join('');
     }
 
-    function renderSellSignals(list) {
+    function renderSellSignals(list, preservePage = false) {
+      signalPaginationState.sell.args = [list];
+      if (!preservePage) signalPaginationState.sell.page = 1;
       const tbody = document.getElementById('sell-signals-body');
       if (!tbody) return;
       if (!list || list.length === 0) {
+        renderSignalPaginationBar('sell-signals-pagination', 'sell', 1, 0);
         tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; color:var(--text-sub); padding:24px;">
           감지된 매도 경고 또는 매도 신호 이력이 없습니다.
         </td></tr>`;
@@ -5352,7 +5472,13 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       });
 
       const reversedList = [...uniqueList].reverse();
-      tbody.innerHTML = reversedList.map(item => {
+      const sellTotalPages = Math.max(1, Math.ceil(reversedList.length / SIGNAL_PAGE_SIZE));
+      if (signalPaginationState.sell.page > sellTotalPages) signalPaginationState.sell.page = sellTotalPages;
+      const sellPage = signalPaginationState.sell.page;
+      const pagedSellList = reversedList.slice((sellPage - 1) * SIGNAL_PAGE_SIZE, sellPage * SIGNAL_PAGE_SIZE);
+      renderSignalPaginationBar('sell-signals-pagination', 'sell', sellPage, reversedList.length);
+
+      tbody.innerHTML = pagedSellList.map(item => {
         const rate = Number(item.ReturnRate || item.returnRate || 0);
         const rateColor = rate > 0 ? 'var(--accent-red)' : rate < 0 ? 'var(--accent-blue)' : 'inherit';
         const rateSign = rate > 0 ? '+' : '';
