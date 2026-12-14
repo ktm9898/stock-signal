@@ -1154,6 +1154,8 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
+      z-index: 10050 !important;
+      overscroll-behavior: contain;
     }
     .briefing-modal-content {
       background: #ffffff;
@@ -1286,6 +1288,8 @@
     .briefing-body {
       padding: 18px 20px;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       flex: 1;
       background: #ffffff;
     }
@@ -1351,28 +1355,38 @@
     }
     .briefing-consensus-box {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
-      padding: 12px 14px;
+      padding: 12px 4px;
       margin-bottom: 16px;
     }
     .briefing-consensus-item {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
+      padding: 0 8px;
+      min-width: 0;
+    }
+    .briefing-consensus-item + .briefing-consensus-item {
+      border-left: 1px solid #e2e8f0;
     }
     .briefing-consensus-label {
       font-size: 0.72rem;
       color: #64748b;
       font-weight: 600;
+      white-space: nowrap;
     }
     .briefing-consensus-val {
       font-size: 0.96rem;
       font-weight: 700;
       color: #0f172a;
+      white-space: nowrap;
     }
     .briefing-research-item {
       display: flex;
@@ -1386,16 +1400,19 @@
       border-bottom: none;
     }
     .briefing-finance-table {
-      width: 100%;
+      width: 100% !important;
+      min-width: 0 !important;
+      table-layout: auto !important;
       border-collapse: collapse;
       font-size: 0.8rem;
     }
     .briefing-finance-table th,
     .briefing-finance-table td {
-      padding: 7px 8px;
+      padding: 7px 8px !important;
       border-bottom: 1px solid #f1f5f9;
       text-align: right;
       white-space: nowrap;
+      font-size: 0.8rem !important;
     }
     .briefing-finance-table th {
       background: #f8fafc;
@@ -1408,6 +1425,8 @@
       text-align: left;
       font-weight: 600;
       color: #334155;
+      padding-left: 4px !important;
+      padding-right: 10px !important;
     }
     .briefing-est-badge {
       display: inline-block;
@@ -1524,7 +1543,26 @@
         padding: 14px;
       }
       .briefing-consensus-box {
-        grid-template-columns: 1fr 1fr;
+        padding: 10px 2px;
+      }
+      .briefing-consensus-item {
+        padding: 0 4px;
+      }
+      .briefing-consensus-label {
+        font-size: 0.69rem;
+      }
+      .briefing-consensus-val {
+        font-size: 0.86rem;
+      }
+      .briefing-finance-table th,
+      .briefing-finance-table td {
+        padding: 6px 5px !important;
+        font-size: 0.75rem !important;
+      }
+      .briefing-finance-table th:first-child,
+      .briefing-finance-table td:first-child {
+        padding-left: 2px !important;
+        padding-right: 6px !important;
       }
     }
   </style>
@@ -3855,6 +3893,38 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       return null;
     }
 
+    let briefingHistoryDepth = 0;
+    let briefingSuppressPopstate = false;
+
+    function lockBackgroundScroll(lock) {
+      const val = lock ? 'hidden' : '';
+      document.documentElement.style.overflow = val;
+      document.body.style.overflow = val;
+    }
+
+    window.addEventListener('popstate', () => {
+      if (briefingSuppressPopstate) {
+        briefingSuppressPopstate = false;
+        return;
+      }
+      const modal = document.getElementById('stock-briefing-modal');
+      const isModalOpen = modal && modal.style.display === 'flex';
+      if (!isModalOpen) {
+        briefingHistoryDepth = 0;
+        return;
+      }
+      if (currentBriefingState.detailView) {
+        briefingHistoryDepth = Math.max(1, briefingHistoryDepth - 1);
+        currentBriefingState.detailView = null;
+        updateBriefingBackButton();
+        renderBriefingModalBody();
+      } else {
+        briefingHistoryDepth = 0;
+        modal.style.display = 'none';
+        lockBackgroundScroll(false);
+      }
+    });
+
     async function openStockBriefingModal(ticker, stockName, forceRefresh = false) {
       const cleanTk = formatTicker(ticker);
       if (!cleanTk || cleanTk === '-') return;
@@ -3869,6 +3939,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       if (tickerEl) tickerEl.textContent = `(${cleanTk})`;
       if (naverLink) naverLink.href = `https://stock.naver.com/domestic/stock/${cleanTk}/total`;
 
+      const wasOpen = modal && modal.style.display === 'flex';
+
       currentBriefingState.ticker = cleanTk;
       currentBriefingState.name = displayName;
       if (!forceRefresh) {
@@ -3879,6 +3951,13 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       updateBriefingBackButton();
 
       if (modal) modal.style.display = 'flex';
+      lockBackgroundScroll(true);
+      if (!wasOpen) {
+        try {
+          history.pushState({ briefingModal: true, level: 1 }, '');
+          briefingHistoryDepth = 1;
+        } catch (e) { }
+      }
       updateBriefingTabButtons();
 
       // Load fundamentals in background
@@ -3931,6 +4010,15 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
     function closeStockBriefingModal() {
       const modal = document.getElementById('stock-briefing-modal');
       if (modal) modal.style.display = 'none';
+      currentBriefingState.detailView = null;
+      updateBriefingBackButton();
+      lockBackgroundScroll(false);
+      if (briefingHistoryDepth > 0) {
+        const steps = briefingHistoryDepth;
+        briefingHistoryDepth = 0;
+        briefingSuppressPopstate = true;
+        try { history.go(-steps); } catch (e) { briefingSuppressPopstate = false; }
+      }
     }
 
     function updateBriefingTabButtons() {
@@ -3948,12 +4036,23 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
     }
 
     function closeBriefingDetailView() {
+      if (briefingHistoryDepth >= 2) {
+        try {
+          history.back();
+          return;
+        } catch (e) { }
+      }
       currentBriefingState.detailView = null;
       updateBriefingBackButton();
       renderBriefingModalBody();
     }
 
     function switchBriefingTab(tab) {
+      if (currentBriefingState.detailView && briefingHistoryDepth >= 2) {
+        briefingHistoryDepth = 1;
+        briefingSuppressPopstate = true;
+        try { history.back(); } catch (e) { briefingSuppressPopstate = false; }
+      }
       currentBriefingState.tab = tab;
       currentBriefingState.detailView = null;
       updateBriefingBackButton();
@@ -3966,6 +4065,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       const item = data && Array.isArray(data.news) ? data.news[idx] : null;
       if (!item) return;
 
+      const wasDetail = Boolean(currentBriefingState.detailView);
       const cacheKey = `news_${item.officeId}_${item.articleId}`;
       currentBriefingState.detailView = {
         type: 'news',
@@ -3977,6 +4077,12 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         paragraphs: null,
         fallbackBody: item.body || ''
       };
+      if (!wasDetail && briefingHistoryDepth === 1) {
+        try {
+          history.pushState({ briefingModal: true, level: 2 }, '');
+          briefingHistoryDepth = 2;
+        } catch (e) { }
+      }
       updateBriefingBackButton();
       renderBriefingModalBody();
 
@@ -4021,6 +4127,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       const item = data && Array.isArray(data.researches) ? data.researches[idx] : null;
       if (!item) return;
 
+      const wasDetail = Boolean(currentBriefingState.detailView);
       const cacheKey = `research_${item.id}`;
       currentBriefingState.detailView = {
         type: 'research',
@@ -4032,6 +4139,12 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         error: '',
         contentHtml: ''
       };
+      if (!wasDetail && briefingHistoryDepth === 1) {
+        try {
+          history.pushState({ briefingModal: true, level: 2 }, '');
+          briefingHistoryDepth = 2;
+        } catch (e) { }
+      }
       updateBriefingBackButton();
       renderBriefingModalBody();
 
@@ -4290,15 +4403,15 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
           consensusHtml = `
             <div class="briefing-consensus-box">
               <div class="briefing-consensus-item">
-                <span class="briefing-consensus-label">목표주가 컨센서스</span>
+                <span class="briefing-consensus-label">목표주가</span>
                 <span class="briefing-consensus-val">${cons.priceTargetMean ? escapeHtmlAttr(cons.priceTargetMean) + '원' : '-'}</span>
               </div>
               <div class="briefing-consensus-item">
-                <span class="briefing-consensus-label">현재가 대비 괴리율</span>
+                <span class="briefing-consensus-label">괴리율</span>
                 <span class="briefing-consensus-val" style="color:${upsideColor};">${upsideStr}</span>
               </div>
               <div class="briefing-consensus-item">
-                <span class="briefing-consensus-label">투자의견 (5점 만점)</span>
+                <span class="briefing-consensus-label">투자의견</span>
                 <span class="briefing-consensus-val">${escapeHtmlAttr(recommLabel)}</span>
               </div>
             </div>
