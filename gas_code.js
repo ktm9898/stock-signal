@@ -972,7 +972,7 @@ function syncActiveStrategyToSheet(slotId) {
  * ScriptCache에 20분간 캐싱하여 중복 호출을 최소화합니다.
  */
 function fetchNaverStockBriefing_(ticker, forceRefresh) {
-  const cacheKey = "stock_briefing_v2_" + ticker;
+  const cacheKey = "stock_briefing_v3_" + ticker;
   const cache = CacheService.getScriptCache();
 
   if (!forceRefresh) {
@@ -1035,14 +1035,15 @@ function fetchNaverStockBriefing_(ticker, forceRefresh) {
             formattedDate = dtStr.slice(0, 4) + "." + dtStr.slice(4, 6) + "." + dtStr.slice(6, 8)
               + (dtStr.length >= 12 ? (" " + dtStr.slice(8, 10) + ":" + dtStr.slice(10, 12)) : "");
           }
-          const cleanBody = String(top.body || "").replace(/\s+/g, " ").trim();
+          const cleanBody = decodeHtmlEntities_(String(top.body || "")).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+          const cleanTitle = decodeHtmlEntities_(String(top.titleFull || top.title || "")).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
           const url = top.mobileNewsUrl || (top.officeId && top.articleId ? ("https://n.news.naver.com/mnews/article/" + top.officeId + "/" + top.articleId) : "");
           allNews.push({
             officeId: String(top.officeId || "").trim(),
             articleId: String(top.articleId || "").trim(),
-            title: String(top.titleFull || top.title || "").trim(),
+            title: cleanTitle,
             body: cleanBody,
-            officeName: String(top.officeName || "").trim(),
+            officeName: decodeHtmlEntities_(String(top.officeName || "")).trim(),
             date: formattedDate,
             ts: dtMs,
             url: url,
@@ -1095,8 +1096,8 @@ function fetchNaverStockBriefing_(ticker, forceRefresh) {
         }
         return {
           id: r.id ? String(r.id) : "",
-          title: String(r.tit || "").trim(),
-          broker: String(r.bnm || "").trim(),
+          title: decodeHtmlEntities_(String(r.tit || "")).replace(/<[^>]+>/g, "").trim(),
+          broker: decodeHtmlEntities_(String(r.bnm || "")).trim(),
           date: formattedDate,
           ts: dtMs,
           url: r.id ? ("https://m.stock.naver.com/investment/research/company/" + r.id) : ""
@@ -1109,9 +1110,50 @@ function fetchNaverStockBriefing_(ticker, forceRefresh) {
           title: r.title,
           broker: r.broker,
           date: r.date,
-          url: r.url
+          url: r.url,
+          summary: "",
+          attachUrl: ""
         };
       });
+
+      // Parallel-fetch short summary & PDF link for top 5 researches so they show inline right away
+      const researchReqs = researchList
+        .filter(function (r) { return Boolean(r.id); })
+        .map(function (r) {
+          return {
+            url: "https://m.stock.naver.com/api/research/company/" + r.id,
+            headers: headers,
+            muteHttpExceptions: true
+          };
+        });
+      if (researchReqs.length > 0) {
+        try {
+          const detailResponses = UrlFetchApp.fetchAll(researchReqs);
+          let respIdx = 0;
+          researchList.forEach(function (r) {
+            if (!r.id) return;
+            const dRes = detailResponses[respIdx++];
+            if (dRes && dRes.getResponseCode() === 200) {
+              try {
+                const dJson = JSON.parse(dRes.getContentText() || "{}");
+                const rc = dJson.researchContent || {};
+                r.attachUrl = String(rc.attachUrl || "").trim();
+                const plain = decodeHtmlEntities_(
+                  String(rc.content || "")
+                    .replace(/<script[\s\S]*?<\/script>/gi, "")
+                    .replace(/<style[\s\S]*?<\/style>/gi, "")
+                    .replace(/<br\s*\/?>/gi, " ")
+                    .replace(/<\/(p|div|li|h[1-6])>/gi, " ")
+                    .replace(/<[^>]+>/g, "")
+                ).replace(/\s+/g, " ").trim();
+                r.summary = plain.length > 260 ? (plain.slice(0, 260) + "...") : plain;
+              } catch (e) {}
+            }
+          });
+        } catch (e) {
+          Logger.log("Research summary batch fetch skipped: " + e.message);
+        }
+      }
     } else {
       warnings.push("리서치 조회 실패 (HTTP " + intRes.getResponseCode() + ")");
     }

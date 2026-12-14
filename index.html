@@ -1159,7 +1159,9 @@
       background: #ffffff;
       width: 100%;
       max-width: 680px;
-      max-height: 85vh;
+      height: 82vh;
+      max-height: 760px;
+      min-height: 500px;
       border-radius: 16px;
       display: flex;
       flex-direction: column;
@@ -1513,6 +1515,7 @@
         border-radius: 16px 16px 0 0;
         max-height: 88vh;
         height: 85vh;
+        min-height: 0;
       }
       .briefing-header {
         padding: 12px 14px;
@@ -3805,8 +3808,15 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       detailView: null
     };
 
+    function decodeHtmlEntities(str) {
+      if (!str) return '';
+      const txt = document.createElement('textarea');
+      txt.innerHTML = String(str);
+      return txt.value;
+    }
+
     function escapeHtmlAttr(str) {
-      return String(str || '')
+      return decodeHtmlEntities(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -4300,18 +4310,25 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         if (researches.length === 0) {
           listHtml = `<div class="briefing-empty">최근 등록된 증권사 리포트가 없습니다.</div>`;
         } else {
-          listHtml = researches.map((r, idx) => `
+          listHtml = researches.map((r, idx) => {
+            const pdfInline = r.attachUrl
+              ? `<a class="briefing-btn-pdf" style="padding:2px 7px; font-size:0.7rem;" href="${escapeHtmlAttr(r.attachUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();"><i class="fa-regular fa-file-pdf"></i> PDF</a>`
+              : '';
+            return `
               <div class="briefing-research-item">
-                <button type="button" class="briefing-item-btn" onclick="openBriefingResearchDetail(${idx})">
-                  <div class="briefing-news-title" style="margin-bottom:2px;">${escapeHtmlAttr(r.title)}</div>
-                  <div class="briefing-news-meta">
-                    <span>${escapeHtmlAttr(r.broker || '증권사')}</span>
-                    <span>·</span>
-                    <span>${escapeHtmlAttr(r.date || '')}</span>
+                <div style="min-width:0; flex:1;">
+                  <button type="button" class="briefing-item-btn" onclick="openBriefingResearchDetail(${idx})">
+                    <div class="briefing-news-title" style="margin-bottom:4px;">${escapeHtmlAttr(r.title)}</div>
+                    ${r.summary ? `<p class="briefing-news-body" style="-webkit-line-clamp:3;">${escapeHtmlAttr(r.summary)}</p>` : ''}
+                  </button>
+                  <div class="briefing-news-meta" style="justify-content:space-between; margin-top:4px;">
+                    <span>${escapeHtmlAttr(r.broker || '증권사')} · ${escapeHtmlAttr(r.date || '')}</span>
+                    ${pdfInline}
                   </div>
-                </button>
+                </div>
               </div>
-            `).join('');
+            `;
+          }).join('');
         }
         body.innerHTML = metaBar + consensusHtml + listHtml;
       }
@@ -4365,13 +4382,15 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
         lines.push('3. 증권사 컨센서스 및 최근 리포트');
         lines.push(`- 목표주가 평균: ${data.consensus.priceTargetMean || '-'}원 | 투자의견: ${data.consensus.recommMean || '-'} / 5.0`);
         (data.researches || []).forEach(r => {
-          lines.push(`- [${r.date}] (${r.broker}) ${r.title}`);
+          lines.push(`- [${r.date}] (${decodeHtmlEntities(r.broker)}) ${decodeHtmlEntities(r.title)}`);
+          if (r.summary) lines.push(`  요약: ${decodeHtmlEntities(r.summary)}`);
         });
         lines.push('');
       } else if (data && data.researches && data.researches.length > 0) {
         lines.push('3. 최근 증권사 리포트');
         data.researches.forEach(r => {
-          lines.push(`- [${r.date}] (${r.broker}) ${r.title}`);
+          lines.push(`- [${r.date}] (${decodeHtmlEntities(r.broker)}) ${decodeHtmlEntities(r.title)}`);
+          if (r.summary) lines.push(`  요약: ${decodeHtmlEntities(r.summary)}`);
         });
         lines.push('');
       }
@@ -4379,8 +4398,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       if (data && data.news && data.news.length > 0) {
         lines.push('4. 최근 주요 뉴스');
         data.news.slice(0, 8).forEach(n => {
-          lines.push(`- [${n.date}] (${n.officeName}) ${n.title}`);
-          if (n.body) lines.push(`  요약: ${n.body}`);
+          lines.push(`- [${n.date}] (${decodeHtmlEntities(n.officeName)}) ${decodeHtmlEntities(n.title)}`);
+          if (n.body) lines.push(`  요약: ${decodeHtmlEntities(n.body)}`);
         });
         lines.push('');
       }
