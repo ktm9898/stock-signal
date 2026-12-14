@@ -26,6 +26,7 @@
 
   <style>
     :root {
+      --primary: #2563eb;
       --bg-dark: #f8fafc;
       --card-bg: #ffffff;
       --card-border: #e2e8f0;
@@ -1633,8 +1634,8 @@
       color: #0f172a;
     }
     .signal-page-btn.active {
-      background: var(--primary);
-      border-color: var(--primary);
+      background: #2563eb;
+      border-color: #2563eb;
       color: #ffffff;
     }
     .signal-page-btn:disabled {
@@ -4745,7 +4746,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
 
       const pages = [];
       for (let p = 1; p <= totalPages; p++) {
-        if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
+        if (totalPages <= 7 || p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
           pages.push(p);
         } else if (pages[pages.length - 1] !== '...') {
           pages.push('...');
