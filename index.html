@@ -1446,6 +1446,9 @@
       color: #d97706;
       font-weight: 600;
     }
+    .briefing-finance-table tr.briefing-cat-start td {
+      border-top: 1.5px solid #cbd5e1 !important;
+    }
     .briefing-empty {
       text-align: center;
       padding: 36px 16px;
@@ -4332,7 +4335,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
           return `<th>${escapeHtmlAttr(p.label)}${badge}</th>`;
         }).join('');
         const negRows = new Set(['영업이익', '당기순이익', '지배주주순이익', '영업이익률', '순이익률', 'ROE', 'EPS']);
-        const rowsHtml = item.rows.map(row => {
+        const catStartRows = new Set(['영업이익률', '부채비율', 'EPS', '주당배당금']);
+        const rowsHtml = item.rows.map((row, idx) => {
           const cells = row.v.map(val => {
             const strVal = (val === null || val === undefined || val === '') ? '-' : String(val);
             let cls = '';
@@ -4348,7 +4352,8 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
             }
             return `<td class="${cls}">${escapeHtmlAttr(strVal)}</td>`;
           }).join('');
-          return `<tr><td>${escapeHtmlAttr(row.name)}</td>${cells}</tr>`;
+          const trClass = (idx > 0 && catStartRows.has(row.name)) ? ' class="briefing-cat-start"' : '';
+          return `<tr${trClass}><td>${escapeHtmlAttr(row.name)}</td>${cells}</tr>`;
         }).join('');
         body.innerHTML = `
           <div class="briefing-meta-bar">

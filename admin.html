@@ -925,6 +925,10 @@
       font-weight: 600;
     }
 
+    tr.fund-cat-start td {
+      border-top: 1.5px solid #cbd5e1 !important;
+    }
+
     .fund-footnote {
       font-size: 0.72rem;
       color: #64748b;
@@ -1945,7 +1949,8 @@
       thead.innerHTML = `<tr><th>주요재무</th>${headCols}</tr>`;
 
       const NEG_ALERT_ROWS = new Set(['영업이익', '당기순이익', '지배주주순이익', '영업이익률', '순이익률', 'ROE', 'EPS']);
-      tbody.innerHTML = item.rows.map(row => {
+      const CAT_START_ROWS = new Set(['영업이익률', '부채비율', 'EPS', '주당배당금']);
+      tbody.innerHTML = item.rows.map((row, idx) => {
         const cells = row.v.map(val => {
           const strVal = (val === null || val === undefined || val === '') ? '-' : String(val);
           let cls = '';
@@ -1962,7 +1967,8 @@
           }
           return `<td class="${cls}">${strVal}</td>`;
         }).join('');
-        return `<tr><td>${row.name}</td>${cells}</tr>`;
+        const trClass = (idx > 0 && CAT_START_ROWS.has(row.name)) ? ' class="fund-cat-start"' : '';
+        return `<tr${trClass}><td>${row.name}</td>${cells}</tr>`;
       }).join('');
     }
 
