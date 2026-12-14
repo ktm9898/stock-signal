@@ -1525,6 +1525,17 @@
     .briefing-btn-pdf:hover {
       background: #dbeafe;
     }
+    .briefing-mobile-only {
+      display: none;
+    }
+    .briefing-naver-n {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      line-height: 1;
+    }
     @media (max-width: 640px) {
       #stock-briefing-modal {
         align-items: flex-end;
@@ -1538,6 +1549,29 @@
       }
       .briefing-header {
         padding: 12px 14px;
+        gap: 8px;
+      }
+      .briefing-ticker,
+      .briefing-desktop-only {
+        display: none !important;
+      }
+      .briefing-mobile-only {
+        display: inline-flex !important;
+      }
+      .briefing-header-actions {
+        gap: 5px;
+      }
+      .briefing-action-btn {
+        padding: 6px 8px;
+        font-size: 0.74rem;
+      }
+      .briefing-btn-naver {
+        background: #03C75A;
+        color: #ffffff;
+        padding: 6px 8px;
+      }
+      .briefing-btn-naver:hover {
+        background: #02b351;
       }
       .briefing-body {
         padding: 14px;
@@ -2098,15 +2132,16 @@
         <div class="briefing-header-actions">
           <button type="button" class="briefing-action-btn briefing-btn-back" id="briefing-back-btn"
             style="display: none;" onclick="closeBriefingDetailView()" title="목록으로 돌아가기">
-            <i class="fa-solid fa-chevron-left" style="font-size:0.68rem;"></i> 목록
+            <i class="fa-solid fa-chevron-left" style="font-size:0.68rem;"></i><span class="briefing-desktop-only">목록</span>
           </button>
           <button type="button" class="briefing-action-btn briefing-btn-copy" id="briefing-copy-btn"
             onclick="copyStockBriefingPrompt()" title="기술지표·재무·뉴스·리서치를 AI 분석용 프롬프트로 복사">
-            <i class="fa-regular fa-copy"></i> AI 프롬프트
+            <i class="fa-regular fa-copy"></i><span class="briefing-desktop-only">AI 프롬프트</span><span class="briefing-mobile-only">AI</span>
           </button>
           <a id="briefing-naver-link" class="briefing-action-btn briefing-btn-naver" href="#" target="_blank"
             rel="noopener noreferrer" title="네이버페이 증권에서 보기">
-            네이버 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.68rem;"></i>
+            <span class="briefing-desktop-only">네이버 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.68rem;"></i></span>
+            <span class="briefing-mobile-only briefing-naver-n">N<i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.58rem;"></i></span>
           </a>
           <button type="button" class="briefing-close-btn" onclick="closeStockBriefingModal()" title="닫기">&times;</button>
         </div>
@@ -4541,7 +4576,7 @@ MACD Osc 수치가 음수에서 양수로 막 돌아설 때 주가의 단기 상
       const btn = document.getElementById('briefing-copy-btn');
       if (btn) {
         const origHtml = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> 복사됨';
+        btn.innerHTML = '<i class="fa-solid fa-check"></i><span class="briefing-desktop-only">복사됨</span><span class="briefing-mobile-only">완료</span>';
         setTimeout(() => { btn.innerHTML = origHtml; }, 1600);
       }
       if (typeof showToast === 'function') {
