@@ -1235,19 +1235,21 @@
             </label>
             <input type="number" id="opt-initial-capital" class="form-input" value="1000000" style="width: 100%;">
           </div>
+
+          <div>
+            <label
+              style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-sub); margin-bottom: 4px;">
+              구성종목
+            </label>
+            <select id="opt-point-in-time" class="form-select" style="width: 100%; font-weight: 600;">
+              <option value="PIT" selected>편입·편출 반영</option>
+              <option value="CURRENT">현재종목 기준</option>
+            </select>
+          </div>
         </div>
 
         <div
-          style="margin-top: 10px; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border-color); background: #f8fafc;">
-          <input type="checkbox" id="opt-point-in-time"
-            style="width: 15px; height: 15px; cursor: pointer; accent-color: #2563eb;">
-          <label for="opt-point-in-time" style="cursor: pointer; font-size: 0.78rem; font-weight: 600; color: #1e293b;">
-            생존편향 보정 (과거 편입·편출 이력 반영)
-          </label>
-        </div>
-
-        <div
-          style="margin-top: 8px; font-size: 0.76rem; color: #64748b; background: #f8fafc; padding: 7px 10px; border-radius: 5px; border: 1px solid var(--border-color);">
+          style="margin-top: 10px; font-size: 0.76rem; color: #64748b; background: #f8fafc; padding: 7px 10px; border-radius: 5px; border: 1px solid var(--border-color);">
           * 매수 신호 시 1회 1,000,000원(기본 1백만 원)을 다음 날 시가(Open)에 진입하며, 매도 신호 시 전액 청산합니다. (수수료 0.15%, 슬리피지 0.10% 차감)
         </div>
       </div>
@@ -2721,10 +2723,10 @@
         const scaleInDropVal = parseFloat(document.getElementById('opt-scale-in-drop')?.value) || null;
         const scaleInMultVal = parseFloat(document.getElementById('opt-scale-in-mult')?.value) || null;
 
-        const usePointInTime = Boolean(document.getElementById('opt-point-in-time')?.checked);
+        const usePointInTime = (document.getElementById('opt-point-in-time')?.value || 'PIT') === 'PIT';
 
         const badge = document.getElementById('report-strat-name');
-        if (badge) badge.textContent = usePointInTime ? "단일 전략 · 생존편향 보정 (PIT)" : "단일 전략";
+        if (badge) badge.textContent = usePointInTime ? "단일 전략 · 편입·편출 반영" : "단일 전략";
 
         await ensureMarketDataLoaded(targetMarket, startDateStr);
         if (usePointInTime) {
@@ -3211,8 +3213,8 @@
       if (singleGrid) singleGrid.style.display = 'grid';
       if (compareGrid) compareGrid.style.display = 'none';
       const reportTitle = document.getElementById('report-strat-name');
-      const isPitActive = Boolean(document.getElementById('opt-point-in-time')?.checked && CONSTITUENT_HISTORY);
-      if (reportTitle) reportTitle.textContent = isPitActive ? '단일 전략 · 생존편향 보정 (PIT)' : '단일 전략';
+      const isPitActive = Boolean((document.getElementById('opt-point-in-time')?.value || 'PIT') === 'PIT' && CONSTITUENT_HISTORY);
+      if (reportTitle) reportTitle.textContent = isPitActive ? '단일 전략 · 편입·편출 반영' : '단일 전략';
 
       const fullBtn = document.getElementById('btn-full-trades');
       if (fullBtn) fullBtn.style.display = 'inline-flex';
@@ -4779,7 +4781,7 @@
       let startDateStr = formatToDateOnly(document.getElementById('opt-start-date')?.value, '2016-08-21');
       let endDateStr = formatToDateOnly(document.getElementById('opt-end-date')?.value, typeof getLatestDatasetDate === 'function' ? getLatestDatasetDate() : '2026-08-21');
 
-      const usePointInTime = Boolean(document.getElementById('opt-point-in-time')?.checked);
+      const usePointInTime = (document.getElementById('opt-point-in-time')?.value || 'PIT') === 'PIT';
       await ensureMarketDataLoaded(market, startDateStr);
       if (usePointInTime) {
         await ensureRemovedAndHistoryDataLoaded(startDateStr);
