@@ -1238,7 +1238,19 @@
         </div>
 
         <div
-          style="margin-top: 10px; font-size: 0.76rem; color: #64748b; background: #f8fafc; padding: 7px 10px; border-radius: 5px; border: 1px solid var(--border-color);">
+          style="margin-top: 10px; display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc;">
+          <input type="checkbox" id="opt-point-in-time"
+            style="margin-top: 2px; width: 15px; height: 15px; cursor: pointer; accent-color: #2563eb;">
+          <label for="opt-point-in-time" style="cursor: pointer; font-size: 0.78rem; color: #1e293b; line-height: 1.4;">
+            <strong>생존편향 보정 (과거 편입·편출 이력 반영)</strong>
+            <span style="display: block; font-size: 0.73rem; color: #64748b; margin-top: 2px;">
+              과거 편출 종목을 포함하고, 매수 시점에 실제 코스피200·코스닥150 구성종목이었던 종목만 진입합니다. (보유 중 편출 시 기존 매도 조건까지 보유)
+            </span>
+          </label>
+        </div>
+
+        <div
+          style="margin-top: 8px; font-size: 0.76rem; color: #64748b; background: #f8fafc; padding: 7px 10px; border-radius: 5px; border: 1px solid var(--border-color);">
           * 매수 신호 시 1회 1,000,000원(기본 1백만 원)을 다음 날 시가(Open)에 진입하며, 매도 신호 시 전액 청산합니다. (수수료 0.15%, 슬리피지 0.10% 차감)
         </div>
       </div>
@@ -1707,6 +1719,77 @@
       }
 
       return REAL_PRELOADED_DATA;
+    }
+
+    let CONSTITUENT_HISTORY = null;
+    const LOADED_REMOVED_CHUNKS = {};
+    const RAW_REMOVED_CHUNK_DATA = {};
+    let REMOVED_PRELOADED_DATA = {};
+
+    async function ensureRemovedAndHistoryDataLoaded(startDateStr = '2016-01-04') {
+      const tasks = [];
+      if (!CONSTITUENT_HISTORY) {
+        tasks.push(
+          fetch(`data/constituent_history.json?t=${Date.now()}`)
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d && d.intervals) CONSTITUENT_HISTORY = d; })
+            .catch(e => console.warn("Failed to load constituent_history.json:", e))
+        );
+      }
+
+      const requiredRemoved = ['2021_2026'];
+      if (startDateStr <= '2020-12-31') requiredRemoved.push('2016_2020');
+
+      const removedFiles = {
+        '2016_2020': 'data/history_removed_2016_2020.json',
+        '2021_2026': 'data/history_removed_2021_2026.json'
+      };
+
+      for (const key of requiredRemoved) {
+        if (!LOADED_REMOVED_CHUNKS[key]) {
+          tasks.push(
+            fetch(`${removedFiles[key]}?t=${Date.now()}`)
+              .then(r => r.ok ? r.json() : null)
+              .then(d => {
+                if (d && d.preloaded_data) {
+                  RAW_REMOVED_CHUNK_DATA[key] = d.preloaded_data;
+                  LOADED_REMOVED_CHUNKS[key] = true;
+                }
+              })
+              .catch(e => console.warn(`Failed to load removed chunk ${key}:`, e))
+          );
+        }
+      }
+
+      if (tasks.length > 0) {
+        await Promise.all(tasks);
+      }
+
+      const assembled = {};
+      for (const key of ['2016_2020', '2021_2026']) {
+        if (LOADED_REMOVED_CHUNKS[key] && RAW_REMOVED_CHUNK_DATA[key]) {
+          for (const [sym, rows] of Object.entries(RAW_REMOVED_CHUNK_DATA[key])) {
+            if (!assembled[sym]) assembled[sym] = [];
+            if (rows && rows.length > 0) assembled[sym].push(...rows);
+          }
+        }
+      }
+      REMOVED_PRELOADED_DATA = assembled;
+      return { history: CONSTITUENT_HISTORY, removedData: REMOVED_PRELOADED_DATA };
+    }
+
+    function isConstituentOnDate(ticker, dateStr) {
+      if (!CONSTITUENT_HISTORY || !CONSTITUENT_HISTORY.intervals) return true;
+      const intervals = CONSTITUENT_HISTORY.intervals[ticker];
+      if (!intervals || intervals.length === 0) return false;
+      for (let i = 0; i < intervals.length; i++) {
+        const s = intervals[i][0];
+        const e = intervals[i][1];
+        if (dateStr >= s && (e === null || e === undefined || dateStr < e)) {
+          return true;
+        }
+      }
+      return false;
     }
 
     async function initDataViewer() {
@@ -2641,10 +2724,17 @@
         const scaleInDropVal = parseFloat(document.getElementById('opt-scale-in-drop')?.value) || null;
         const scaleInMultVal = parseFloat(document.getElementById('opt-scale-in-mult')?.value) || null;
 
+        const usePointInTime = Boolean(document.getElementById('opt-point-in-time')?.checked);
+
         const badge = document.getElementById('report-strat-name');
-        if (badge) badge.textContent = "단일 전략";
+        if (badge) badge.textContent = usePointInTime ? "단일 전략 · 생존편향 보정 (PIT)" : "단일 전략";
 
         await ensureMarketDataLoaded(targetMarket, startDateStr);
+        if (usePointInTime) {
+          if (btn) btn.innerHTML = `<span class="pure-btn-spinner"></span> 과거 편출 종목 데이터 로딩 중...`;
+          await ensureRemovedAndHistoryDataLoaded(startDateStr);
+          if (btn) btn.innerHTML = `<span class="pure-btn-spinner"></span> 백테스트 시뮬레이션 계산 중...`;
+        }
 
         if (!REAL_PRELOADED_DATA || Object.keys(REAL_PRELOADED_DATA).length === 0) {
           alert("주가 데이터를 로드할 수 없습니다. 데이터 파일이 존재하지 않거나 서버 연결이 불안정합니다.");
@@ -2680,7 +2770,8 @@
           priorityIndicatorVal,
           priorityOrderVal,
           maxBuyCountVal,
-          cutoffScoreVal
+          cutoffScoreVal,
+          usePointInTime
         );
 
         allExecutedTrades.forEach((t, idx) => t._origIdx = idx + 1);
@@ -3123,7 +3214,8 @@
       if (singleGrid) singleGrid.style.display = 'grid';
       if (compareGrid) compareGrid.style.display = 'none';
       const reportTitle = document.getElementById('report-strat-name');
-      if (reportTitle) reportTitle.textContent = '단일 전략';
+      const isPitActive = Boolean(document.getElementById('opt-point-in-time')?.checked && CONSTITUENT_HISTORY);
+      if (reportTitle) reportTitle.textContent = isPitActive ? '단일 전략 · 생존편향 보정 (PIT)' : '단일 전략';
 
       const fullBtn = document.getElementById('btn-full-trades');
       if (fullBtn) fullBtn.style.display = 'inline-flex';
@@ -3164,6 +3256,14 @@
         Object.keys(REAL_PRELOADED_DATA).forEach(ticker => {
           const dateMap = {};
           (REAL_PRELOADED_DATA[ticker] || []).map(normalizeRow).forEach(r => { dateMap[r.date] = r.close; });
+          priceMap[ticker] = dateMap;
+        });
+      }
+      if (isPitActive && REMOVED_PRELOADED_DATA) {
+        Object.keys(REMOVED_PRELOADED_DATA).forEach(ticker => {
+          if (priceMap[ticker]) return;
+          const dateMap = {};
+          (REMOVED_PRELOADED_DATA[ticker] || []).map(normalizeRow).forEach(r => { dateMap[r.date] = r.close; });
           priceMap[ticker] = dateMap;
         });
       }
@@ -4226,11 +4326,15 @@
       }
     }
 
-    function simulateTradesForRules(buyRules, sellRules, buyOp, sellOp, stopLoss, takeProfit, cooldownDays, market, startDateStr, endDateStr, tradeAmount, scaleInDrop, scaleInMultiplier, priorityIndicator, priorityOrder, maxBuyCount, cutoffScore = null) {
+    function simulateTradesForRules(buyRules, sellRules, buyOp, sellOp, stopLoss, takeProfit, cooldownDays, market, startDateStr, endDateStr, tradeAmount, scaleInDrop, scaleInMultiplier, priorityIndicator, priorityOrder, maxBuyCount, cutoffScore = null, usePointInTime = false) {
       if (!REAL_PRELOADED_DATA) return [];
       const allExecutedTrades = [];
       const feeRate = 0.0015 + 0.0010;
-      const tickers = Object.keys(REAL_PRELOADED_DATA);
+      const pitEnabled = Boolean(usePointInTime && CONSTITUENT_HISTORY && CONSTITUENT_HISTORY.intervals);
+      const sourceData = (pitEnabled && REMOVED_PRELOADED_DATA && Object.keys(REMOVED_PRELOADED_DATA).length > 0)
+        ? Object.assign({}, REAL_PRELOADED_DATA, REMOVED_PRELOADED_DATA)
+        : REAL_PRELOADED_DATA;
+      const tickers = Object.keys(sourceData);
       const cooldownVal = cooldownDays ? parseInt(cooldownDays, 10) : 0;
       const scaleDropVal = (scaleInDrop !== null && scaleInDrop !== undefined && scaleInDrop !== "") ? Math.abs(parseFloat(scaleInDrop)) : null;
       const scaleMultVal = (scaleInMultiplier !== null && scaleInMultiplier !== undefined && scaleInMultiplier !== "") ? Math.abs(parseFloat(scaleInMultiplier)) : 1.0;
@@ -4318,12 +4422,13 @@
       const allDatesSet = new Set();
 
       tickers.forEach(ticker => {
-        if (ticker === '069500' || ticker === 'KOSPI' || ticker === 'KOSDAQ') return;
-        const rawRows = REAL_PRELOADED_DATA[ticker];
+        if (ticker === '069500' || ticker === '229200' || ticker === 'KOSPI' || ticker === 'KOSDAQ') return;
+        const rawRows = sourceData[ticker];
         if (!rawRows || rawRows.length < 30) return;
-        const stockInfo = (ALL_350_STOCKS && ALL_350_STOCKS.length > 0)
-          ? (ALL_350_STOCKS.find(s => s.ticker === ticker) || { name: ticker, market: "KOSPI200" })
-          : { name: ticker, market: "KOSPI200" };
+        const metaFromHist = (pitEnabled && CONSTITUENT_HISTORY.ticker_meta) ? CONSTITUENT_HISTORY.ticker_meta[ticker] : null;
+        const stockInfo = (ALL_350_STOCKS && ALL_350_STOCKS.length > 0 && ALL_350_STOCKS.find(s => s.ticker === ticker))
+          || (metaFromHist ? { name: metaFromHist.name || ticker, market: metaFromHist.market || "KOSPI200" } : null)
+          || { name: ticker, market: "KOSPI200" };
         if (market && market !== 'ALL' && stockInfo.market !== market) return;
 
         const allRows = ensureIndicators(rawRows);
@@ -4333,6 +4438,7 @@
         // Calculate buy/sell signals on each day
         const buySignals = new Array(rows.length).fill(false);
         const sellSignals = new Array(rows.length).fill(false);
+        const dateToIdx = new Map();
 
         for (let i = 0; i < rows.length; i++) {
           const curr = rows[i];
@@ -4344,6 +4450,7 @@
           sellSignals[i] = normalizedSellGroups.length > 0 && normalizedSellGroups.some(group =>
             group.rules && group.rules.length > 0 && group.rules.every(r => checkSingleRule(r, curr, prev, { avgPrice: curr.close, buyPrice: curr.close }))
           );
+          dateToIdx.set(curr.date, i);
           allDatesSet.add(curr.date);
         }
 
@@ -4354,7 +4461,8 @@
           rows: rows,
           allRows: allRows,
           buySignals: buySignals,
-          sellSignals: sellSignals
+          sellSignals: sellSignals,
+          dateToIdx: dateToIdx
         });
       });
 
@@ -4381,11 +4489,43 @@
           if (!pos) return;
 
           // Find row for currDate
-          const sRowIdx = s.rows.findIndex(r => r.date === currDateStr);
-          if (sRowIdx < 0) return;
+          const sRowIdx = s.dateToIdx.get(currDateStr);
+          if (sRowIdx === undefined) return;
           const currRow = s.rows[sRowIdx];
           const nextRow = s.rows[sRowIdx + 1];
-          if (!nextRow || nextRow.open <= 0) return;
+          if (!nextRow || nextRow.open <= 0) {
+            // If this is the stock's final available bar (e.g., delisted / post-removal buffer ended)
+            if (sRowIdx === s.rows.length - 1 && currRow.close > 0) {
+              const exitPrice = currRow.close * (1 - feeRate);
+              const actualReturnPct = ((exitPrice - pos.avgPrice) / pos.avgPrice) * 100;
+              const actualNetProfit = (exitPrice * pos.totalQty) - pos.totalInvested;
+              const holdingDays = Math.max(1, Math.round((new Date(currDateStr) - new Date(pos.entryDate)) / (1000 * 60 * 60 * 24)));
+              allExecutedTrades.push({
+                ticker: s.ticker,
+                name: s.name,
+                market: s.market,
+                aiScore: pos.aiScore,
+                signalDate: pos.entrySignalDate,
+                entryDate: pos.entryDate,
+                entryPrice: Math.round(pos.initialBuyPrice),
+                avgPrice: Math.round(pos.avgPrice),
+                hasScaleIn: pos.hasScaleIn,
+                scaleInDate: pos.scaleInDate,
+                scaleInPrice: Math.round(pos.scaleInPrice),
+                scaleInMult: scaleMultVal,
+                totalInvested: Math.round(pos.totalInvested),
+                exitDate: currDateStr,
+                exitPrice: Math.round(exitPrice),
+                returnPct: parseFloat(actualReturnPct.toFixed(2)),
+                netProfit: Math.round(actualNetProfit),
+                holdingDays: holdingDays,
+                reason: pos.hasScaleIn ? "데이터종료청산 (물타기)" : "데이터종료청산",
+                win: actualReturnPct >= 0
+              });
+              delete activePositions[s.ticker];
+            }
+            return;
+          }
 
           const currClose = currRow.close;
           const paperReturnPct = ((currClose - pos.avgPrice) / pos.avgPrice) * 100;
@@ -4465,10 +4605,11 @@
         let newBuys = [];
         stocks.forEach(s => {
           if (activePositions[s.ticker]) return; // already holding
+          if (pitEnabled && !isConstituentOnDate(s.ticker, currDateStr)) return; // Point-in-Time universe filter
 
           // Find row for currDate
-          const sRowIdx = s.rows.findIndex(r => r.date === currDateStr);
-          if (sRowIdx < 0) return;
+          const sRowIdx = s.dateToIdx.get(currDateStr);
+          if (sRowIdx === undefined) return;
           const currRow = s.rows[sRowIdx];
           const nextRow = s.rows[sRowIdx + 1];
           if (!nextRow || nextRow.open <= 0) return;
@@ -4550,13 +4691,15 @@
         const pos = activePositions[s.ticker];
         if (!pos) return;
 
-        const sRowIdx = s.rows.findIndex(r => r.date === lastDateStr);
+        let sRowIdx = s.dateToIdx.get(lastDateStr);
+        if (sRowIdx === undefined) sRowIdx = s.rows.length - 1;
         if (sRowIdx < 0) return;
         const lastRow = s.rows[sRowIdx];
+        const actualExitDate = lastRow.date || lastDateStr;
         const exitPrice = lastRow.close * (1 - feeRate);
         const actualReturnPct = ((exitPrice - pos.avgPrice) / pos.avgPrice) * 100;
         const actualNetProfit = (exitPrice * pos.totalQty) - pos.totalInvested;
-        const holdingDays = Math.max(1, Math.round((new Date(lastDateStr) - new Date(pos.entryDate)) / (1000 * 60 * 60 * 24)));
+        const holdingDays = Math.max(1, Math.round((new Date(actualExitDate) - new Date(pos.entryDate)) / (1000 * 60 * 60 * 24)));
 
         allExecutedTrades.push({
           ticker: s.ticker,
@@ -4572,7 +4715,7 @@
           scaleInPrice: Math.round(pos.scaleInPrice),
           scaleInMult: scaleMultVal,
           totalInvested: Math.round(pos.totalInvested),
-          exitDate: lastDateStr,
+          exitDate: actualExitDate,
           exitPrice: Math.round(exitPrice),
           returnPct: parseFloat(actualReturnPct.toFixed(2)),
           netProfit: Math.round(actualNetProfit),
@@ -4639,7 +4782,11 @@
       let startDateStr = formatToDateOnly(document.getElementById('opt-start-date')?.value, '2016-08-21');
       let endDateStr = formatToDateOnly(document.getElementById('opt-end-date')?.value, typeof getLatestDatasetDate === 'function' ? getLatestDatasetDate() : '2026-08-21');
 
+      const usePointInTime = Boolean(document.getElementById('opt-point-in-time')?.checked);
       await ensureMarketDataLoaded(market, startDateStr);
+      if (usePointInTime) {
+        await ensureRemovedAndHistoryDataLoaded(startDateStr);
+      }
       const tradeAmount = parseFloat(document.getElementById('opt-initial-capital')?.value) || 1000000;
       const stopLossVal = parseFloat(document.getElementById('opt-stop-loss')?.value) || null;
       const takeProfitVal = parseFloat(document.getElementById('opt-take-profit')?.value) || null;
@@ -4665,6 +4812,14 @@
         Object.keys(REAL_PRELOADED_DATA).forEach(ticker => {
           const dateMap = {};
           (REAL_PRELOADED_DATA[ticker] || []).map(normalizeRow).forEach(r => { dateMap[r.date] = r.close; });
+          priceMap[ticker] = dateMap;
+        });
+      }
+      if (usePointInTime && REMOVED_PRELOADED_DATA) {
+        Object.keys(REMOVED_PRELOADED_DATA).forEach(ticker => {
+          if (priceMap[ticker]) return;
+          const dateMap = {};
+          (REMOVED_PRELOADED_DATA[ticker] || []).map(normalizeRow).forEach(r => { dateMap[r.date] = r.close; });
           priceMap[ticker] = dateMap;
         });
       }
@@ -4699,7 +4854,8 @@
           slot.priorityIndicator || "",
           slot.priorityOrder || "DESC",
           (slot.maxBuyCount !== undefined && slot.maxBuyCount !== null && slot.maxBuyCount !== "") ? slot.maxBuyCount : null,
-          slotCutoff
+          slotCutoff,
+          usePointInTime
         );
 
         let dailyEngagedCapitalSum = 0;

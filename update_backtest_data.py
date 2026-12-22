@@ -38,6 +38,9 @@ CHUNK_2016_2020_PATH = os.path.join(DATA_DIR, "history_2016_2020.json")
 CHUNK_2021_2025_PATH = os.path.join(DATA_DIR, "history_2021_2025.json")
 CHUNK_2026_CURR_PATH = os.path.join(DATA_DIR, "history_2026_current.json")
 STOCKS_350_PATH = os.path.join(DATA_DIR, "stocks_350.json")
+CONSTITUENT_HISTORY_PATH = os.path.join(DATA_DIR, "constituent_history.json")
+REMOVED_16_20_PATH = os.path.join(DATA_DIR, "history_removed_2016_2020.json")
+REMOVED_21_26_PATH = os.path.join(DATA_DIR, "history_removed_2021_2026.json")
 FAILURE_REPORT_PATH = os.path.join(BASE_DIR, "regular_market_failures.json")
 
 REGULAR_MARKET_CUTOFF = "2026-09-14"
@@ -291,6 +294,100 @@ def backfill_historical_chunks_for_new_stocks(all_target_stocks):
         print(f"[REBALANCE] Updated history_2016_2020.json (+{added_16_20} stock(s))")
 
 
+def archive_constituent_changes(today_str, added_tickers, removed_tickers, all_target_stocks, prev_name_map, preloaded_2026):
+    """
+    Preserve survivorship-bias-free history whenever index constituents change.
+    - Updates data/constituent_history.json intervals for added/removed tickers.
+    - Archives verified OHLCV+indicator rows of removed tickers into data/history_removed_*.json
+      BEFORE they are cleaned up from history_2026_current.json.
+    Zero overhead on normal days (does nothing when added_tickers and removed_tickers are empty).
+    """
+    if not added_tickers and not removed_tickers:
+        return
+    if not os.path.exists(CONSTITUENT_HISTORY_PATH):
+        return
+
+    try:
+        with open(CONSTITUENT_HISTORY_PATH, "r", encoding="utf-8") as f:
+            hist = json.load(f)
+    except Exception as e:
+        print(f"[WARN] Could not read {CONSTITUENT_HISTORY_PATH} for archiving: {e}")
+        return
+
+    intervals = hist.setdefault("intervals", {})
+    ticker_meta = hist.setdefault("ticker_meta", {})
+    target_map = {s["ticker"]: s for s in all_target_stocks}
+
+    for tk in added_tickers:
+        iv_list = intervals.setdefault(tk, [])
+        if not iv_list or iv_list[-1][1] is not None:
+            iv_list.append([today_str, None])
+        info = target_map.get(tk, {})
+        ticker_meta[tk] = {
+            "name": info.get("name", tk),
+            "market": info.get("market", "KOSPI200"),
+            "active": True
+        }
+
+    for tk in removed_tickers:
+        iv_list = intervals.get(tk, [])
+        if iv_list and iv_list[-1][1] is None:
+            iv_list[-1][1] = today_str
+        meta = ticker_meta.setdefault(tk, {
+            "name": prev_name_map.get(tk, tk),
+            "market": "KOSPI200",
+            "active": False
+        })
+        meta["active"] = False
+
+    hist["end_date"] = today_str
+    snap_dates = hist.setdefault("snapshot_dates", [])
+    if today_str not in snap_dates:
+        snap_dates.append(today_str)
+    _atomic_save_json(CONSTITUENT_HISTORY_PATH, hist)
+    print(f"[ARCHIVE] Updated constituent_history.json (+{len(added_tickers)} added, -{len(removed_tickers)} removed on {today_str})")
+
+    if not removed_tickers:
+        return
+
+    # Archive removed tickers' verified 2021~current rows into history_removed_2021_2026.json
+    try:
+        data_21_25 = {}
+        if os.path.exists(CHUNK_2021_2025_PATH):
+            with open(CHUNK_2021_2025_PATH, "r", encoding="utf-8") as f:
+                data_21_25 = json.load(f).get("preloaded_data", {})
+
+        rem_21_26 = {"stocks": [], "preloaded_data": {}}
+        if os.path.exists(REMOVED_21_26_PATH):
+            with open(REMOVED_21_26_PATH, "r", encoding="utf-8") as f:
+                rem_21_26 = json.load(f)
+
+        rem_pre = rem_21_26.setdefault("preloaded_data", {})
+        existing_stock_map = {s["ticker"]: s for s in rem_21_26.get("stocks", [])}
+        archived_cnt = 0
+
+        for tk in removed_tickers:
+            combined = list(data_21_25.get(tk, [])) + list(preloaded_2026.get(tk, []))
+            if combined:
+                # Deduplicate by date preserving latest verified row
+                by_date = {r[0]: r for r in combined if r}
+                rem_pre[tk] = [by_date[d] for d in sorted(by_date.keys())]
+                meta = ticker_meta.get(tk, {})
+                existing_stock_map[tk] = {
+                    "ticker": tk,
+                    "name": meta.get("name", prev_name_map.get(tk, tk)),
+                    "market": meta.get("market", "KOSPI200")
+                }
+                archived_cnt += 1
+
+        if archived_cnt > 0:
+            rem_21_26["stocks"] = [existing_stock_map[k] for k in sorted(existing_stock_map.keys())]
+            _atomic_save_json(REMOVED_21_26_PATH, rem_21_26)
+            print(f"[ARCHIVE] Preserved {archived_cnt} removed stock(s) in {REMOVED_21_26_PATH}")
+    except Exception as e:
+        print(f"[WARN] Failed archiving removed stocks to {REMOVED_21_26_PATH}: {e}")
+
+
 def write_failure_report(all_failures, ticker_name_map):
     if os.path.exists(FAILURE_REPORT_PATH):
         os.remove(FAILURE_REPORT_PATH)
@@ -408,6 +505,9 @@ def sync_current_year_chunk(refresh_from_date=None):
                 preloaded_data = d.get("preloaded_data", {})
         except Exception as e:
             print(f"[WARN] Could not read {CHUNK_2026_CURR_PATH}: {e}")
+
+    # Archive constituent changes & removed stocks BEFORE cleaning up 2026_current
+    archive_constituent_changes(today_str, added_tickers, removed_tickers, all_target_stocks, prev_name_map, preloaded_data)
 
     # Clean up removed (excluded) constituents from 2026_current chunk
     stale_keys = [k for k in list(preloaded_data.keys()) if k not in active_symbol_set]
