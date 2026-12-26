@@ -1629,7 +1629,7 @@
 
   </div>
 
-  <script src="data/meta_lgbm_runtime.js"></script>
+  <script src="data/meta_lgbm_runtime.js?v=20261227"></script>
   <script>
     let REAL_PRELOADED_DATA = {};
     let LOADED_CHUNKS = { '2016_2020': false, '2021_2025': false, '2026_current': false };
@@ -1678,6 +1678,23 @@
               .catch(e => console.warn(`Failed to load chunk ${chunkKey}:`, e))
           );
         }
+      }
+
+      // Load OpenDART Point-in-Time fundamentals once for LightGBM AI runtime
+      if (!window._LOADED_FUNDAMENTALS_HISTORY) {
+        loadTasks.push(
+          fetch(`data/fundamentals_history.json?t=${Date.now()}`)
+            .then(res => res.ok ? res.json() : null)
+            .then(d => {
+              if (d && d.items) {
+                window._LOADED_FUNDAMENTALS_HISTORY = true;
+                if (typeof LGBMMetaModel !== 'undefined' && typeof LGBMMetaModel.setFundamentalsHistory === 'function') {
+                  LGBMMetaModel.setFundamentalsHistory(d);
+                }
+              }
+            })
+            .catch(e => console.warn("Failed to load fundamentals_history.json:", e))
+        );
       }
 
       if (loadTasks.length > 0) {

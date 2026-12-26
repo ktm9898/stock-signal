@@ -22,7 +22,17 @@
     href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="scale_in_model.js"></script>
+  <script src="scale_in_model.js?v=20261227"></script>
+  <script>
+    fetch('data/fundamentals_history.json?v=' + Date.now())
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.items && window.ScaleInAiModel && typeof window.ScaleInAiModel.setFundamentalsHistory === 'function') {
+          window.ScaleInAiModel.setFundamentalsHistory(d);
+        }
+      })
+      .catch(() => {});
+  </script>
 
   <style>
     :root {

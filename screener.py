@@ -828,13 +828,51 @@ def evaluate_sell_signal(df, buy_price, active_slot=None):
         "isAlert": (level != "관망")
     }
 
-def predict_scale_in_ai_score(h_df, h_price, stock_df_map, loaded_scale_in_bundle, h_market="KOSPI200"):
+def _compute_liquidity_features_from_df(df):
+    """Compute log_avg_value_20d (억원) and value_ratio_5_20 matching ai_feature_engine.py."""
+    try:
+        s_close = df['종가'] if '종가' in df.columns else df['close']
+        s_vol = df['거래량'] if '거래량' in df.columns else df['volume']
+        val_eok = (s_close.astype(float) * s_vol.astype(float)) / 1e8
+        if len(val_eok) >= 20:
+            avg20 = float(val_eok.tail(20).mean())
+            avg5 = float(val_eok.tail(5).mean())
+            log_v20 = float(np.log1p(max(avg20, 0.0)))
+            vr5_20 = max(0.0, min(10.0, avg5 / avg20)) if avg20 > 0.01 else 1.0
+            return log_v20, vr5_20
+        elif len(val_eok) >= 5:
+            avg5 = float(val_eok.tail(5).mean())
+            return float(np.log1p(max(avg5, 0.0))), 1.0
+    except Exception:
+        pass
+    return 0.0, 1.0
+
+
+def _load_opendart_fund_index_safe():
+    try:
+        from scripts.ai_feature_engine import load_opendart_fundamentals
+        return load_opendart_fundamentals()
+    except Exception as e:
+        print(f" [WARN] OpenDART fundamentals_history.json not loaded: {e}")
+        return {}
+
+
+def _get_pit_fund_feats_safe(fund_index, ticker, date_str):
+    try:
+        from scripts.ai_feature_engine import compute_pit_fundamental_features
+        return compute_pit_fundamental_features(fund_index, str(ticker).zfill(6), date_str)
+    except Exception:
+        return {}
+
+
+def predict_scale_in_ai_score(h_df, h_price, stock_df_map, loaded_scale_in_bundle, h_market="KOSPI200", h_ticker="", today_str="", fund_index=None):
     """Predict scale-in AI win probability score (0~100) using trained Scale-in LightGBM model."""
     if not loaded_scale_in_bundle or h_df is None or len(h_df) < 25:
         return None
     try:
         model = loaded_scale_in_bundle['model']
         feature_cols = loaded_scale_in_bundle['feature_cols']
+        score_bias = float(loaded_scale_in_bundle.get('score_bias', 0.0))
 
         idx_key = '229200' if h_market == 'KOSDAQ150' else '069500'
         idx_tuple = stock_df_map.get(idx_key) or stock_df_map.get('KOSPI') or stock_df_map.get('KOSDAQ')
@@ -867,6 +905,7 @@ def predict_scale_in_ai_score(h_df, h_price, stock_df_map, loaded_scale_in_bundl
 
         rel_ret_from_entry = drop_pct - mkt_ret_since_entry
 
+        log_v20, vr5_20 = _compute_liquidity_features_from_df(h_df)
         f_dict = {
             'entry_ai_score': 65.0,
             'days_from_entry': 25.0,
@@ -889,11 +928,21 @@ def predict_scale_in_ai_score(h_df, h_price, stock_df_map, loaded_scale_in_bundl
             'mkt_rsi': mkt_rsi,
             'mkt_bb_pct': mkt_bb_pct,
             'mkt_ret_since_entry': mkt_ret_since_entry,
-            'rel_ret_from_entry': rel_ret_from_entry
+            'rel_ret_from_entry': rel_ret_from_entry,
+            'log_avg_value_20d': log_v20,
+            'value_ratio_5_20': vr5_20,
         }
+        if fund_index and h_ticker:
+            d_ref = today_str or datetime.now().strftime("%Y-%m-%d")
+            f_dict.update(_get_pit_fund_feats_safe(fund_index, h_ticker, d_ref))
+
         feat_vals = [f_dict.get(col, 0.0) for col in feature_cols]
         X_pred = np.array([feat_vals])
-        raw_prob = model.predict(X_pred)[0]
+        if score_bias != 0.0:
+            raw_s = float(model.predict(X_pred, raw_score=True)[0])
+            raw_prob = 1.0 / (1.0 + np.exp(-(raw_s + score_bias)))
+        else:
+            raw_prob = float(model.predict(X_pred)[0])
         return round(float(raw_prob) * 100.0, 1)
     except Exception as e:
         print(f" [WARN] Failed predicting scale-in AI score: {e}")
@@ -1528,6 +1577,10 @@ if __name__ == "__main__":
         except Exception as e:
             print(f" [WARN] Failed loading Scale-in AI model: {e}")
 
+    opendart_fund_index = _load_opendart_fund_index_safe()
+    if opendart_fund_index:
+        print(f" [INFO] Loaded OpenDART Point-in-Time Fundamentals ({len(opendart_fund_index)} tickers) for AI scoring.")
+
     for cand in buy_candidates:
         cand_ticker = cand.get('ticker', '')
         cand_market = cand.get('market', 'KOSPI200')
@@ -1574,12 +1627,19 @@ if __name__ == "__main__":
                     idx_minus_di, idx_plus_di, idx_macd_osc = 20.0, 20.0, 0.0
                     idx_ret_3d, idx_ret_5d, idx_ret_20d, idx_volatility = 0.0, 0.0, 0.0, 1.0
                 
+                log_v20, vr5_20 = _compute_liquidity_features_from_df(cand_df)
+                s_rsi = float(curr.get('rsi', 50.0))
+                s_bb = float(curr.get('b_band_pct', 0.5))
+                s_vr = float(curr.get('volume_ratio', 100.0))
+                s_disp = float(curr.get('disparity20', 100.0))
+                g1_flag = (s_rsi <= 24.0 and s_bb <= 0.05 and s_vr >= 100.0 and s_disp <= 95.0)
+
                 f_dict = {
-                    'stock_rsi': float(curr.get('rsi', 50.0)),
-                    'stock_bb_pct': float(curr.get('b_band_pct', 0.5)),
+                    'stock_rsi': s_rsi,
+                    'stock_bb_pct': s_bb,
                     'stock_bb_width': float(curr.get('bb_width', 0.1)),
-                    'stock_disparity20': float(curr.get('disparity20', 100.0)),
-                    'stock_volume_ratio': float(curr.get('volume_ratio', 100.0)),
+                    'stock_disparity20': s_disp,
+                    'stock_volume_ratio': s_vr,
                     'stock_adx': float(curr.get('adx', 20.0)),
                     'stock_minus_di': float(curr.get('minus_di', 20.0)),
                     'stock_plus_di': float(curr.get('plus_di', 20.0)),
@@ -1605,15 +1665,24 @@ if __name__ == "__main__":
                     'idx_volatility_20d': idx_volatility,
                     'rel_ret_5d': stock_ret_5d - idx_ret_5d,
                     'rel_ret_20d': stock_ret_20d - idx_ret_20d,
-                    'rel_rsi': float(curr.get('rsi', 50.0)) - idx_rsi,
-                    'rel_disparity': float(curr.get('disparity20', 100.0)) - idx_disparity20,
+                    'rel_rsi': s_rsi - idx_rsi,
+                    'rel_disparity': s_disp - idx_disparity20,
                     'concurrent_signals_count': float(len(buy_candidates)),
-                    'trigger_group': 1.0
+                    'trigger_group': 1.0 if g1_flag else 2.0,
+                    'log_avg_value_20d': log_v20,
+                    'value_ratio_5_20': vr5_20,
                 }
-                
+                if opendart_fund_index:
+                    f_dict.update(_get_pit_fund_feats_safe(opendart_fund_index, cand_ticker, today_str))
+
                 feat_vals = [f_dict.get(col, 0.0) for col in feature_cols]
                 X_pred = np.array([feat_vals])
-                raw_prob = model.predict(X_pred)[0]
+                score_bias = float(loaded_ai_bundle.get('score_bias', 0.0))
+                if score_bias != 0.0:
+                    raw_s = float(model.predict(X_pred, raw_score=True)[0])
+                    raw_prob = 1.0 / (1.0 + np.exp(-(raw_s + score_bias)))
+                else:
+                    raw_prob = float(model.predict(X_pred)[0])
                 ai_prob = round(float(raw_prob) * 100.0, 1)
             except Exception as e:
                 ai_prob = None
@@ -1739,7 +1808,10 @@ if __name__ == "__main__":
                             holdings_status.append(sell_res)
                             if sell_res.get("isAlert"):
                                 if sell_res["signalLevel"] == "물타기매수":
-                                    scale_score = predict_scale_in_ai_score(h_df, h_price, stock_df_map, loaded_scale_in_bundle)
+                                    scale_score = predict_scale_in_ai_score(
+                                        h_df, h_price, stock_df_map, loaded_scale_in_bundle,
+                                        h_ticker=sell_res["ticker"], today_str=today_str, fund_index=opendart_fund_index
+                                    )
                                     sell_res["ai_prob"] = scale_score
                                     prob_str = f" | 물타기 AI 점수: {scale_score}점" if scale_score is not None else ""
                                     print(f"  [SCALE-IN BUY] {sell_res['name']} ({sell_res['ticker']}) - {sell_res['signalLevel']}{prob_str} | {sell_res['details']}")
