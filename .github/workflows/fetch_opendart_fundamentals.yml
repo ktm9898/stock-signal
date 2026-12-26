@@ -23,7 +23,7 @@ permissions:
 jobs:
   fetch-opendart:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -44,7 +44,7 @@ jobs:
         env:
           OPENDART_API_KEY: ${{ secrets.OPENDART_API_KEY }}
         run: |
-          python -u scripts/fetch_opendart_fundamentals.py --mode "${{ github.event.inputs.mode || 'full' }}" --start-year "${{ github.event.inputs.start_year || '2015' }}" --workers 10
+          python -u scripts/fetch_opendart_fundamentals.py --mode "${{ github.event.inputs.mode || 'full' }}" --start-year "${{ github.event.inputs.start_year || '2015' }}" --workers 16
 
       - name: Commit and Push Fundamentals History
         run: |

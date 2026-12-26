@@ -32,6 +32,7 @@ import io
 import json
 import os
 import sys
+import threading
 import time
 import xml.etree.ElementTree as ET
 import zipfile
@@ -562,16 +563,24 @@ def main():
     year_report_counts = defaultdict(int)
     t0 = time.time()
 
+    thread_local = threading.local()
+
+    def _get_session():
+        sess = getattr(thread_local, "session", None)
+        if sess is None:
+            sess = requests.Session()
+            sess.headers.update({"User-Agent": "stock-signal-opendart-collector/1.0"})
+            thread_local.session = sess
+        return sess
+
     def _run_task(task):
         yr, rc, q, ch = task
-        with requests.Session() as sess:
-            sess.headers.update({"User-Agent": "stock-signal-opendart-collector/1.0"})
-            rows = fetch_multi_acnt_batch(sess, api_key, ch, yr, rc)
+        rows = fetch_multi_acnt_batch(_get_session(), api_key, ch, yr, rc)
         if not rows:
             return yr, q, {}
         return yr, q, extract_reports_from_rows(rows, corp_to_ticker, yr, rc, q)
 
-    workers = max(1, min(int(args.workers), 10))
+    workers = max(1, min(int(args.workers), 20))
     print(f"[OpenDART] Starting {total_calls} batch calls with {workers} parallel workers...", flush=True)
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
