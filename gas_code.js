@@ -62,31 +62,52 @@ function doGet(e) {
 
   const guestPin = getGuestPin();
 
-  // 0. Dedicated PIN Verification Action (Dual-PIN: Admin vs Guest)
+  // 0. Dedicated PIN Verification Action (Dual-PIN: Admin vs Guest, with brute-force rate limit)
   if (action === "verify_pin") {
     if (!authPin && !guestPin) {
       return ContentService.createTextOutput(JSON.stringify({ 
         success: true, role: "admin", pinRequired: false, valid: true, message: "No PIN configured" 
       })).setMimeType(ContentService.MimeType.JSON);
     }
+
+    const cache = CacheService.getScriptCache();
+    const FAIL_KEY = "VERIFY_PIN_FAIL_COUNT";
+    const MAX_FAILS = 10;
+    const LOCK_SECONDS = 600;
+    let failCount = 0;
+    try {
+      failCount = parseInt(cache.get(FAIL_KEY) || "0", 10) || 0;
+    } catch (err) {}
+
+    if (failCount >= MAX_FAILS) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false, role: null, pinRequired: true, valid: false,
+        message: "비밀번호 입력 실패 횟수를 초과했습니다. 10분 후 다시 시도해주세요."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (authPin && inputPin === authPin) {
+      try { cache.remove(FAIL_KEY); } catch (err) {}
       return ContentService.createTextOutput(JSON.stringify({ 
         success: true, role: "admin", pinRequired: true, valid: true, message: "관리자 인증 성공" 
       })).setMimeType(ContentService.MimeType.JSON);
     }
     if (guestPin && inputPin === guestPin) {
+      try { cache.remove(FAIL_KEY); } catch (err) {}
       return ContentService.createTextOutput(JSON.stringify({ 
         success: true, role: "guest", pinRequired: true, valid: true, message: "게스트 인증 성공" 
       })).setMimeType(ContentService.MimeType.JSON);
     }
+
+    try { cache.put(FAIL_KEY, String(failCount + 1), LOCK_SECONDS); } catch (err) {}
     return ContentService.createTextOutput(JSON.stringify({ 
       success: false, role: null, pinRequired: true, valid: false, message: "비밀번호가 올바르지 않습니다." 
     })).setMimeType(ContentService.MimeType.JSON);
   }
 
-  // 1. PIN Authorization Check for Protected Endpoints (Write Actions)
+  // 1. PIN Authorization Check for Protected Endpoints (Write Actions - Fail-Closed)
   const isProtectedGetAction = (action === "set_active_strategy_slot");
-  if (isProtectedGetAction && authPin && inputPin !== authPin) {
+  if (isProtectedGetAction && (!authPin || inputPin !== authPin)) {
     return ContentService.createTextOutput(JSON.stringify({ 
       success: false, 
       status: "error", 
@@ -292,14 +313,8 @@ function doPost(e) {
     const authPin = getAuthPin();
     const inputPin = (data.pin || "").toString().trim();
 
-    const isBackendAction = (
-      data.action === "update_buy_candidates" || 
-      data.action === "update_holdings_status" || 
-      data.action === "update_sell_signals"
-    );
-
-    // 0. PIN Authorization Check for POST
-    if (authPin && inputPin !== authPin && !isBackendAction) {
+    // 0. PIN Authorization Check for POST (All write actions require Admin AUTH_PIN - Fail-Closed)
+    if (!authPin || inputPin !== authPin) {
       return ContentService.createTextOutput(JSON.stringify({ 
         success: false, 
         status: "error", 

@@ -3507,22 +3507,9 @@
           }
         }
       } catch (err) {
-        try {
-          const res = await loadDataFromGAS(pinVal);
-          if (res && res.success !== false) {
-            saveStoredAuth(pinVal, "admin");
-            userPin = pinVal;
-            hidePinAuthModal();
-            updateHeaderAuthButton();
-            showToast("관리자로 로그인되었습니다.");
-          } else {
-            throw new Error((res && res.message) || '비밀번호 확인 실패');
-          }
-        } catch (fallbackErr) {
-          if (errorEl) {
-            errorEl.textContent = '확인 중 오류가 발생했습니다: ' + fallbackErr.message;
-            errorEl.style.display = 'block';
-          }
+        if (errorEl) {
+          errorEl.textContent = '인증 서버와 통신 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
+          errorEl.style.display = 'block';
         }
       } finally {
         if (pinBtn) {
