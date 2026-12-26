@@ -1,0 +1,60 @@
+name: Fetch OpenDART Historical Fundamentals
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Collection mode (full: 2015~present, incremental: recent 2 years)'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - incremental
+      start_year:
+        description: 'Start fiscal year (used in full mode)'
+        required: false
+        default: '2015'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-opendart:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests pykrx
+
+      - name: Fetch OpenDART Fundamentals (2015~Present)
+        env:
+          OPENDART_API_KEY: ${{ secrets.OPENDART_API_KEY }}
+          KRX_ID: ${{ secrets.KRX_ID }}
+          KRX_PW: ${{ secrets.KRX_PW }}
+        run: |
+          python scripts/fetch_opendart_fundamentals.py --mode "${{ github.event.inputs.mode || 'full' }}" --start-year "${{ github.event.inputs.start_year || '2015' }}"
+
+      - name: Commit and Push Fundamentals History
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data/fundamentals_history.json
+          if git diff --staged --quiet; then
+            echo "No OpenDART fundamentals changes to commit."
+          else
+            git commit -m "chore(data): update OpenDART historical fundamentals [skip ci]"
+            git push origin main
+          fi
