@@ -1,6 +1,9 @@
 name: Fetch OpenDART Historical Fundamentals
 
 on:
+  schedule:
+    # Weekly incremental refresh: Every Sunday 10:00 KST (01:00 UTC)
+    - cron: '0 1 * * 0'
   workflow_dispatch:
     inputs:
       mode:
@@ -44,7 +47,12 @@ jobs:
         env:
           OPENDART_API_KEY: ${{ secrets.OPENDART_API_KEY }}
         run: |
-          python -u scripts/fetch_opendart_fundamentals.py --mode "${{ github.event.inputs.mode || 'full' }}" --start-year "${{ github.event.inputs.start_year || '2015' }}" --workers 16
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            MODE="incremental"
+          else
+            MODE="${{ github.event.inputs.mode || 'incremental' }}"
+          fi
+          python -u scripts/fetch_opendart_fundamentals.py --mode "$MODE" --start-year "${{ github.event.inputs.start_year || '2015' }}" --workers 16
 
       - name: Commit and Push Fundamentals History
         run: |
