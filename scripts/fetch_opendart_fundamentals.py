@@ -36,6 +36,7 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
 
@@ -275,7 +276,7 @@ def fetch_multi_acnt_batch(session, api_key, corp_codes_chunk, bsns_year, reprt_
     }
     for attempt in range(1, max_retries + 1):
         try:
-            res = session.get(OPENDART_MULTI_ACNT_URL, params=params, timeout=30)
+            res = session.get(OPENDART_MULTI_ACNT_URL, params=params, timeout=(10, 20))
             res.raise_for_status()
             data = res.json()
             status = str(data.get("status", ""))
@@ -473,9 +474,15 @@ def main():
         help="End fiscal year (default: current year).",
     )
     parser.add_argument(
-        "--skip-krx-mcap",
+        "--with-krx-mcap",
         action="store_true",
-        help="Skip optional KRX quarterly market-cap snapshot collection.",
+        help="Optionally fetch KRX quarterly market-cap snapshots (disabled by default to avoid KRX hang).",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=6,
+        help="Number of parallel OpenDART request workers (default: 6).",
     )
     parser.add_argument(
         "--dry-run",
@@ -539,39 +546,57 @@ def main():
             if isinstance(snap, list) and len(snap) == 2:
                 mcap_by_ticker[t][snap[0]] = snap[1]
 
-    # Batch query OpenDART (max 100 corp_codes per call)
+    # Batch query OpenDART (max 100 corp_codes per call) in parallel
     all_corps = sorted(set(ticker_to_corp.values()))
     chunks = [all_corps[i : i + 100] for i in range(0, len(all_corps), 100)]
 
-    session = requests.Session()
-    session.headers.update({"User-Agent": "stock-signal-opendart-collector/1.0"})
-
-    total_calls = len(chunks) * len(years) * len(REPORT_CODES)
-    done_calls = 0
-    total_reports_fetched = 0
-    t0 = time.time()
-
+    tasks = []
     for year in years:
-        year_reports = 0
         for reprt_code, quarter in REPORT_CODES:
             for chunk in chunks:
-                rows = fetch_multi_acnt_batch(session, api_key, chunk, year, reprt_code)
-                if rows:
-                    extracted = extract_reports_from_rows(rows, corp_to_ticker, year, reprt_code, quarter)
-                    for ticker, rep in extracted.items():
-                        reports_by_ticker[ticker][(year, quarter)] = rep
-                        year_reports += 1
-                        total_reports_fetched += 1
-                done_calls += 1
-                time.sleep(0.12)
-        elapsed = time.time() - t0
-        print(
-            f"[OpenDART] Year {year} done: {year_reports} reports "
-            f"({done_calls}/{total_calls} calls, {elapsed:.1f}s elapsed)"
-        )
+                tasks.append((year, reprt_code, quarter, chunk))
 
-    # Optional KRX quarterly market-cap snapshots
-    if not args.skip_krx_mcap:
+    total_calls = len(tasks)
+    done_calls = 0
+    total_reports_fetched = 0
+    year_report_counts = defaultdict(int)
+    t0 = time.time()
+
+    def _run_task(task):
+        yr, rc, q, ch = task
+        with requests.Session() as sess:
+            sess.headers.update({"User-Agent": "stock-signal-opendart-collector/1.0"})
+            rows = fetch_multi_acnt_batch(sess, api_key, ch, yr, rc)
+        if not rows:
+            return yr, q, {}
+        return yr, q, extract_reports_from_rows(rows, corp_to_ticker, yr, rc, q)
+
+    workers = max(1, min(int(args.workers), 10))
+    print(f"[OpenDART] Starting {total_calls} batch calls with {workers} parallel workers...", flush=True)
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        future_map = {executor.submit(_run_task, task): task for task in tasks}
+        for future in as_completed(future_map):
+            yr, q, extracted = future.result()
+            for ticker, rep in extracted.items():
+                reports_by_ticker[ticker][(yr, q)] = rep
+                year_report_counts[yr] += 1
+                total_reports_fetched += 1
+            done_calls += 1
+            if done_calls % 25 == 0 or done_calls == total_calls:
+                elapsed = time.time() - t0
+                print(
+                    f"[OpenDART] Progress: {done_calls}/{total_calls} calls "
+                    f"({done_calls / total_calls * 100:.1f}%) | "
+                    f"reports={total_reports_fetched} | {elapsed:.1f}s elapsed",
+                    flush=True,
+                )
+
+    for yr in years:
+        print(f"  [Year {yr}] {year_report_counts[yr]} reports collected", flush=True)
+
+    # Optional KRX quarterly market-cap snapshots (opt-in only)
+    if args.with_krx_mcap:
         new_mcaps = fetch_optional_krx_mcap_snapshots(universe.keys(), years[0], years[-1])
         for t, snaps in new_mcaps.items():
             for d_str, mc_val in snaps:

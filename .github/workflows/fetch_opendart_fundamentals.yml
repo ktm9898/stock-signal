@@ -23,6 +23,7 @@ permissions:
 jobs:
   fetch-opendart:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -37,15 +38,13 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests pykrx
+          pip install requests
 
       - name: Fetch OpenDART Fundamentals (2015~Present)
         env:
           OPENDART_API_KEY: ${{ secrets.OPENDART_API_KEY }}
-          KRX_ID: ${{ secrets.KRX_ID }}
-          KRX_PW: ${{ secrets.KRX_PW }}
         run: |
-          python scripts/fetch_opendart_fundamentals.py --mode "${{ github.event.inputs.mode || 'full' }}" --start-year "${{ github.event.inputs.start_year || '2015' }}"
+          python -u scripts/fetch_opendart_fundamentals.py --mode "${{ github.event.inputs.mode || 'full' }}" --start-year "${{ github.event.inputs.start_year || '2015' }}" --workers 6
 
       - name: Commit and Push Fundamentals History
         run: |
