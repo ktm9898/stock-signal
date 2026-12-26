@@ -583,7 +583,7 @@ def main():
                 year_report_counts[yr] += 1
                 total_reports_fetched += 1
             done_calls += 1
-            if done_calls % 25 == 0 or done_calls == total_calls:
+            if done_calls % 10 == 0 or done_calls == total_calls:
                 elapsed = time.time() - t0
                 print(
                     f"[OpenDART] Progress: {done_calls}/{total_calls} calls "
