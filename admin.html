@@ -1377,12 +1377,16 @@
         <div class="quant-card">
           <div class="card-header">
             <div class="card-title" id="monthly-perf-title">
-              <i class="fa-regular fa-calendar-days" style="color:#2563eb; margin-right:4px;"></i> 월별 매매/보유 현황
+              <i class="fa-regular fa-calendar-days" style="color:#2563eb; margin-right:4px;"></i> 연간 / 월별 매매·보유 현황
             </div>
             <div style="display:flex; gap:8px; align-items:center;">
               <div id="monthly-perf-count-box" style="font-size: 0.75rem; color: var(--text-sub);">
-                총 <span id="monthly-perf-month-count" style="font-weight: 700; color: #2563eb;">0</span>개월
+                총 <span id="monthly-perf-year-count" style="font-weight: 700; color: #1e293b;">0</span>년 (<span id="monthly-perf-month-count" style="font-weight: 700; color: #2563eb;">0</span>개월)
               </div>
+              <button type="button" id="btn-toggle-all-years" onclick="toggleAllPerfYears()"
+                style="display:none; font-size:0.72rem; font-weight:600; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:3px 9px; cursor:pointer; transition:all 0.15s;">
+                전체 펼치기
+              </button>
               <div id="trade-log-compare-badge"
                 style="display: none; font-size: 0.75rem; font-weight: 600; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 4px;">
               </div>
@@ -1408,7 +1412,7 @@
                   <th style="text-align:center;">물타기</th>
                   <th style="text-align:center;">총매수</th>
                   <th style="text-align:center;">매도</th>
-                  <th style="text-align:center;">월말보유</th>
+                  <th style="text-align:center;">말일보유</th>
                   <th style="text-align:center;">평가손익</th>
                   <th style="text-align:center;">실현손익</th>
                 </tr>
@@ -3009,10 +3013,50 @@
       sortTradeLogTable(currentSortField);
     }
 
+    function updateToggleAllYearsBtn() {
+      const btn = document.getElementById('btn-toggle-all-years');
+      if (!btn) return;
+      const monthRows = document.querySelectorAll('#monthly-perf-body tr.month-detail-row');
+      if (monthRows.length === 0) {
+        btn.style.display = 'none';
+        return;
+      }
+      btn.style.display = 'inline-flex';
+      const anyHidden = Array.from(monthRows).some(r => r.style.display === 'none');
+      btn.textContent = anyHidden ? '전체 펼치기' : '전체 접기';
+    }
+
+    function togglePerfYearRow(year) {
+      const monthRows = document.querySelectorAll(`#monthly-perf-body tr.month-detail-row[data-parent-year="${year}"]`);
+      const icon = document.querySelector(`#monthly-perf-body tr.year-summary-row[data-year="${year}"] .year-chevron`);
+      if (monthRows.length === 0) return;
+      const willOpen = monthRows[0].style.display === 'none';
+      monthRows.forEach(r => { r.style.display = willOpen ? '' : 'none'; });
+      if (icon) icon.style.transform = willOpen ? 'rotate(90deg)' : 'rotate(0deg)';
+      updateToggleAllYearsBtn();
+    }
+
+    function toggleAllPerfYears() {
+      const monthRows = document.querySelectorAll('#monthly-perf-body tr.month-detail-row');
+      if (monthRows.length === 0) return;
+      const anyHidden = Array.from(monthRows).some(r => r.style.display === 'none');
+      monthRows.forEach(r => { r.style.display = anyHidden ? '' : 'none'; });
+      document.querySelectorAll('#monthly-perf-body tr.year-summary-row .year-chevron').forEach(ic => {
+        ic.style.transform = anyHidden ? 'rotate(90deg)' : 'rotate(0deg)';
+      });
+      updateToggleAllYearsBtn();
+    }
+
     function filterTradeLogByClickedDate(dateStr) {
       if (!dateStr) return;
+      const targetYear = dateStr.slice(0, 4);
       const targetMonth = dateStr.slice(0, 7).replace('-', '.');
-      const rows = document.querySelectorAll('#monthly-perf-body tr');
+      // Auto-expand the clicked year if currently collapsed
+      const hiddenMonthRows = document.querySelectorAll(`#monthly-perf-body tr.month-detail-row[data-parent-year="${targetYear}"]`);
+      if (hiddenMonthRows.length > 0 && hiddenMonthRows[0].style.display === 'none') {
+        togglePerfYearRow(targetYear);
+      }
+      const rows = document.querySelectorAll('#monthly-perf-body tr.month-detail-row');
       rows.forEach(tr => {
         const firstCell = tr.querySelector('td:first-child');
         if (firstCell && firstCell.textContent.trim() === targetMonth) {
@@ -3028,12 +3072,15 @@
       const tbody = document.getElementById('monthly-perf-body');
       const tfoot = document.getElementById('monthly-perf-foot');
       const monthCountEl = document.getElementById('monthly-perf-month-count');
+      const yearCountEl = document.getElementById('monthly-perf-year-count');
       if (!tbody) return;
 
       if (!trades || trades.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#64748b;">설정한 조건으로 체결된 거래 내역이 없습니다.</td></tr>`;
         if (tfoot) tfoot.innerHTML = '';
         if (monthCountEl) monthCountEl.textContent = '0';
+        if (yearCountEl) yearCountEl.textContent = '0';
+        updateToggleAllYearsBtn();
         return;
       }
 
@@ -3064,7 +3111,7 @@
       });
 
       const sortedMonths = Array.from(monthsSet).sort();
-      if (monthCountEl) monthCountEl.textContent = sortedMonths.length;
+      const isActualExit = (t) => !t.reason || !t.reason.startsWith('기간종료');
 
       let totalNewBuys = 0;
       let totalScaleIns = 0;
@@ -3072,9 +3119,27 @@
       let totalSellsSum = 0;
       let totalRealizedProfit = 0;
 
-      const isActualExit = (t) => !t.reason || !t.reason.startsWith('기간종료');
+      // Compute monthly stats and group by year
+      const yearOrder = [];
+      const yearGroups = {};
 
-      const rowsHtml = sortedMonths.map(m => {
+      sortedMonths.forEach(m => {
+        const yr = m.slice(0, 4);
+        if (!yearGroups[yr]) {
+          yearOrder.push(yr);
+          yearGroups[yr] = {
+            year: yr,
+            newBuys: 0,
+            scaleIns: 0,
+            totalBuys: 0,
+            sells: 0,
+            realizedProfit: 0,
+            endHoldings: 0,
+            endUnrealizedProfit: 0,
+            months: []
+          };
+        }
+
         const newBuys = trades.filter(t => t.entryDate && t.entryDate.startsWith(m)).length;
         const scaleIns = trades.filter(t => t.hasScaleIn && t.scaleInDate && t.scaleInDate.startsWith(m)).length;
         const totalBuys = newBuys + scaleIns;
@@ -3086,13 +3151,11 @@
           return acc + net;
         }, 0);
 
-        // Active holdings on the last trading date of this month
         const mDates = fineDates ? fineDates.filter(d => d.startsWith(m)) : [];
         const lastTradingDay = mDates.length > 0 ? mDates[mDates.length - 1] : `${m}-31`;
         const activeHoldings = trades.filter(t => t.entryDate <= lastTradingDay && (t.exitDate >= lastTradingDay || !isActualExit(t)));
         const endHoldings = activeHoldings.length;
 
-        // Calculate Unrealized (평가손익) of activeHoldings at lastTradingDay
         let monthUnrealizedProfit = 0;
         activeHoldings.forEach(t => {
           const pCurr = pMap[t.ticker] ? pMap[t.ticker][lastTradingDay] : null;
@@ -3116,33 +3179,87 @@
         totalSellsSum += sells;
         totalRealizedProfit += monthRealizedProfit;
 
-        const displayMonth = m.replace('-', '.');
+        const grp = yearGroups[yr];
+        grp.newBuys += newBuys;
+        grp.scaleIns += scaleIns;
+        grp.totalBuys += totalBuys;
+        grp.sells += sells;
+        grp.realizedProfit += monthRealizedProfit;
+        // Overwrite so the latest month in the year becomes year-end holdings & unrealized PnL
+        grp.endHoldings = endHoldings;
+        grp.endUnrealizedProfit = monthUnrealizedProfit;
 
-        // Unrealized PnL formatting
-        const uSign = monthUnrealizedProfit > 0 ? '+' : '';
-        const uColor = monthUnrealizedProfit > 0 ? 'var(--accent-red)' : (monthUnrealizedProfit < 0 ? 'var(--primary)' : 'var(--text-sub)');
-        const uText = endHoldings > 0 ? `${uSign}${Math.round(monthUnrealizedProfit).toLocaleString()}원` : `0원`;
+        grp.months.push({
+          m,
+          displayMonth: m.replace('-', '.'),
+          newBuys,
+          scaleIns,
+          totalBuys,
+          sells,
+          endHoldings,
+          unrealizedProfit: monthUnrealizedProfit,
+          realizedProfit: monthRealizedProfit
+        });
+      });
 
-        // Realized PnL formatting
-        const rSign = monthRealizedProfit > 0 ? '+' : '';
-        const rColor = monthRealizedProfit > 0 ? 'var(--accent-red)' : (monthRealizedProfit < 0 ? 'var(--primary)' : 'var(--text-sub)');
-        const rText = sells > 0 ? `${rSign}${Math.round(monthRealizedProfit).toLocaleString()}원` : `0원`;
+      if (monthCountEl) monthCountEl.textContent = sortedMonths.length;
+      if (yearCountEl) yearCountEl.textContent = yearOrder.length;
 
-        return `
-          <tr>
-            <td style="text-align:center; font-weight:700; color:#1e293b;">${displayMonth}</td>
-            <td style="text-align:center;">${newBuys > 0 ? `<strong>${newBuys}</strong>` : `<span style="color:#94a3b8;">0</span>`}</td>
-            <td style="text-align:center;">${scaleIns > 0 ? `<strong style="color:#2563eb;">${scaleIns}</strong>` : `<span style="color:#94a3b8;">0</span>`}</td>
-            <td style="text-align:center;">${totalBuys > 0 ? `<strong>${totalBuys}</strong>` : `<span style="color:#94a3b8;">0</span>`}</td>
-            <td style="text-align:center;">${sells > 0 ? `<strong>${sells}</strong>` : `<span style="color:#94a3b8;">0</span>`}</td>
-            <td style="text-align:center; font-weight:600;">${endHoldings}개</td>
-            <td style="text-align:center; font-weight:700; color:${uColor};">${uText}</td>
-            <td style="text-align:center; font-weight:700; color:${rColor};">${rText}</td>
+      // Default collapsed when 2+ years (long-term), expanded when single year (short-term)
+      const defaultExpanded = yearOrder.length <= 1;
+
+      const formatPnl = (val, hasItems) => {
+        const sign = val > 0 ? '+' : '';
+        const color = val > 0 ? 'var(--accent-red)' : (val < 0 ? 'var(--primary)' : 'var(--text-sub)');
+        const text = hasItems ? `${sign}${Math.round(val).toLocaleString()}원` : `0원`;
+        return { color, text };
+      };
+
+      const rowsHtml = yearOrder.map(yr => {
+        const g = yearGroups[yr];
+        const yU = formatPnl(g.endUnrealizedProfit, g.endHoldings > 0);
+        const yR = formatPnl(g.realizedProfit, g.sells > 0);
+        const chevRot = defaultExpanded ? 'rotate(90deg)' : 'rotate(0deg)';
+        const childDisplay = defaultExpanded ? '' : 'display:none;';
+
+        const yearRow = `
+          <tr class="year-summary-row" data-year="${yr}" onclick="togglePerfYearRow('${yr}')"
+            style="background:#f8fafc; cursor:pointer; border-top:1px solid #e2e8f0;">
+            <td style="text-align:center; font-weight:800; color:#0f172a; white-space:nowrap;">
+              <i class="fa-solid fa-chevron-right year-chevron" style="font-size:0.65rem; color:#64748b; margin-right:5px; transition:transform 0.15s; transform:${chevRot};"></i>${yr}년
+            </td>
+            <td style="text-align:center; font-weight:700;">${g.newBuys > 0 ? g.newBuys : `<span style="color:#94a3b8; font-weight:400;">0</span>`}</td>
+            <td style="text-align:center; font-weight:700;">${g.scaleIns > 0 ? `<span style="color:#2563eb;">${g.scaleIns}</span>` : `<span style="color:#94a3b8; font-weight:400;">0</span>`}</td>
+            <td style="text-align:center; font-weight:700;">${g.totalBuys > 0 ? g.totalBuys : `<span style="color:#94a3b8; font-weight:400;">0</span>`}</td>
+            <td style="text-align:center; font-weight:700;">${g.sells > 0 ? g.sells : `<span style="color:#94a3b8; font-weight:400;">0</span>`}</td>
+            <td style="text-align:center; font-weight:700;">${g.endHoldings}개</td>
+            <td style="text-align:center; font-weight:800; color:${yU.color};">${yU.text}</td>
+            <td style="text-align:center; font-weight:800; color:${yR.color};">${yR.text}</td>
           </tr>
         `;
+
+        const monthRows = g.months.map(item => {
+          const mU = formatPnl(item.unrealizedProfit, item.endHoldings > 0);
+          const mR = formatPnl(item.realizedProfit, item.sells > 0);
+          return `
+            <tr class="month-detail-row" data-parent-year="${yr}" style="${childDisplay} background:#ffffff;">
+              <td style="text-align:center; font-weight:600; color:#475569; padding-left:20px;">${item.displayMonth}</td>
+              <td style="text-align:center;">${item.newBuys > 0 ? `<strong>${item.newBuys}</strong>` : `<span style="color:#94a3b8;">0</span>`}</td>
+              <td style="text-align:center;">${item.scaleIns > 0 ? `<strong style="color:#2563eb;">${item.scaleIns}</strong>` : `<span style="color:#94a3b8;">0</span>`}</td>
+              <td style="text-align:center;">${item.totalBuys > 0 ? `<strong>${item.totalBuys}</strong>` : `<span style="color:#94a3b8;">0</span>`}</td>
+              <td style="text-align:center;">${item.sells > 0 ? `<strong>${item.sells}</strong>` : `<span style="color:#94a3b8;">0</span>`}</td>
+              <td style="text-align:center; font-weight:600;">${item.endHoldings}개</td>
+              <td style="text-align:center; font-weight:700; color:${mU.color};">${mU.text}</td>
+              <td style="text-align:center; font-weight:700; color:${mR.color};">${mR.text}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return yearRow + monthRows;
       }).join('');
 
       tbody.innerHTML = rowsHtml;
+      updateToggleAllYearsBtn();
 
       if (tfoot) {
         const lastTradingDay = fineDates && fineDates.length > 0 ? fineDates[fineDates.length - 1] : (endDateStr || '');
@@ -5117,6 +5234,10 @@
       // Notice in monthly performance table
       const tbody = document.getElementById('monthly-perf-body');
       const tfoot = document.getElementById('monthly-perf-foot');
+      if (typeof updateToggleAllYearsBtn === 'function') {
+        const toggleBtn = document.getElementById('btn-toggle-all-years');
+        if (toggleBtn) toggleBtn.style.display = 'none';
+      }
       if (tbody) {
         tbody.innerHTML = `
           <tr>
