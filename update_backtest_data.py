@@ -630,6 +630,146 @@ def recalculate_all_2026_indicators_300():
     return True
 
 
+def sync_recent_removed_stocks(refresh_from_date=None, buffer_trading_days=120):
+    """
+    Incrementally update data/history_removed_2021_2026.json for recently excluded
+    constituents whose post-exit tracking window (120 trading days) has not yet elapsed.
+    Prevents premature '데이터종료청산' on active holdings of recently removed stocks.
+    """
+    ch_path = os.path.join(DATA_DIR, "constituent_history.json")
+    rem_path = os.path.join(DATA_DIR, "history_removed_2021_2026.json")
+    if not os.path.exists(ch_path) or not os.path.exists(rem_path):
+        return False
+
+    today_str, is_weekday, is_intraday_unsettled = get_kst_market_guard()
+    blocked_from_date = today_str if is_intraday_unsettled else None
+    if is_weekday and not is_intraday_unsettled and not refresh_from_date:
+        refresh_from_date = today_str
+
+    # Build sorted trading dates from KOSPI chunks to compute exact 120-trading-day cutoff
+    trading_dates = set()
+    for p in (CHUNK_2021_2025_PATH, CHUNK_2026_CURR_PATH):
+        if os.path.exists(p):
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    for row in json.load(f).get("preloaded_data", {}).get("KOSPI", []):
+                        if row and len(row) > 0:
+                            trading_dates.add(str(row[0])[:10])
+            except Exception:
+                pass
+    sorted_td = sorted(trading_dates)
+    if not sorted_td:
+        return False
+
+    latest_td = sorted_td[-1]
+    cutoff_idx = max(0, len(sorted_td) - 1 - buffer_trading_days)
+    cutoff_exit_date = sorted_td[cutoff_idx]
+
+    with open(ch_path, "r", encoding="utf-8") as f:
+        ch = json.load(f)
+    meta = ch.get("ticker_meta", {})
+    intervals = ch.get("intervals", {})
+
+    # Find inactive constituents exited within the last 120 trading days
+    recent_removed = []
+    for t, ivs in intervals.items():
+        if meta.get(t, {}).get("active", False):
+            continue
+        ends = [iv[1] for iv in ivs if iv and len(iv) >= 2 and iv[1]]
+        if not ends:
+            continue
+        last_end = max(ends)
+        if last_end >= cutoff_exit_date:
+            recent_removed.append(t)
+
+    if not recent_removed:
+        print("[INFO] No recently removed constituents within 120-trading-day window.")
+        return True
+
+    with open(rem_path, "r", encoding="utf-8") as f:
+        rem_payload = json.load(f)
+    rem_data = rem_payload.get("preloaded_data", {})
+
+    # Filter only those whose last row is behind latest_td (or refresh_from_date)
+    targets = []
+    for t in sorted(recent_removed):
+        rows = rem_data.get(t, [])
+        last_d = str(rows[-1][0])[:10] if rows else "2020-12-31"
+        if last_d < latest_td or (refresh_from_date and last_d >= refresh_from_date):
+            targets.append(t)
+
+    if not targets:
+        print(f"[INFO] All {len(recent_removed)} recently removed constituents are already synced to {latest_td}.")
+        return True
+
+    print(
+        f"[INFO] Syncing {len(targets)} recently removed constituents (exited >= {cutoff_exit_date}) "
+        f"into history_removed_2021_2026.json up to {latest_td}..."
+    )
+
+    cols = ['Date', '시가', '고가', '저가', '종가', '거래량']
+    updated_count = 0
+
+    def _update_one(sym):
+        existing = list(rem_data.get(sym, []))
+        if refresh_from_date and existing:
+            existing = [r for r in existing if str(r[0])[:10] < refresh_from_date]
+        sym_last = str(existing[-1][0])[:10] if existing else "2025-12-31"
+        try:
+            df, _ = fetch_candles_and_indicators(
+                sym,
+                sym_last_date=sym_last,
+                candle_count=300,
+                blocked_from_date=blocked_from_date,
+            )
+            if df is None or df.empty:
+                return sym, None
+            new_rows = convert_df_to_array_rows(df)
+            merged_map = {str(r[0])[:10]: r for r in existing if r and len(r) >= 15}
+            added = 0
+            for r in new_rows:
+                d_key = str(r[0])[:10]
+                if d_key >= "2021-01-01" and d_key <= latest_td:
+                    if d_key not in merged_map:
+                        added += 1
+                    merged_map[d_key] = r
+            if added == 0 and not refresh_from_date:
+                return sym, None
+            merged_rows = [merged_map[d] for d in sorted(merged_map.keys())]
+            # Recalculate indicators on latest 300 candles for exact parity
+            if len(merged_rows) >= 30:
+                tail_ohlcv = [r[:6] for r in merged_rows[-300:]]
+                df_tail = pd.DataFrame(tail_ohlcv, columns=cols)
+                df_calc = calculate_full_indicators(df_tail)
+                calc_map = {str(r[0])[:10]: r for r in convert_df_to_array_rows(df_calc)}
+                for idx_r, r in enumerate(merged_rows):
+                    dk = str(r[0])[:10]
+                    if dk in calc_map and dk >= "2026-01-01":
+                        merged_rows[idx_r] = calc_map[dk]
+            return sym, merged_rows
+        except Exception as e:
+            print(f"  [WARN] Skipped removed ticker {sym}: {e}")
+            return sym, None
+
+    from concurrent.futures import as_completed as _as_completed
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        futures = {executor.submit(_update_one, sym): sym for sym in targets}
+        for fut in _as_completed(futures):
+            sym, merged_rows = fut.result()
+            if merged_rows is not None:
+                rem_data[sym] = merged_rows
+                updated_count += 1
+
+    if updated_count > 0:
+        rem_payload["preloaded_data"] = rem_data
+        _atomic_save_json(rem_path, rem_payload)
+        size_mb = os.path.getsize(rem_path) / (1024 * 1024)
+        print(f"[SUCCESS] Updated {updated_count}/{len(targets)} recently removed stocks in {rem_path} ({size_mb:.2f} MB).")
+    else:
+        print("[INFO] No new candles added for recently removed stocks.")
+    return True
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Incremental Backtest Dataset Updater")
     parser.add_argument(
@@ -638,6 +778,15 @@ if __name__ == "__main__":
         default=None,
         help="Re-fetch and overwrite candles on/after YYYY-MM-DD (e.g. 2026-12-04)"
     )
+    parser.add_argument(
+        "--removed-only",
+        action="store_true",
+        help="Only sync recently removed constituents into history_removed_2021_2026.json"
+    )
     args = parser.parse_args()
-    sync_current_year_chunk(refresh_from_date=args.refresh_from)
-    recalculate_all_2026_indicators_300()
+    if args.removed_only:
+        sync_recent_removed_stocks(refresh_from_date=args.refresh_from)
+    else:
+        sync_current_year_chunk(refresh_from_date=args.refresh_from)
+        recalculate_all_2026_indicators_300()
+        sync_recent_removed_stocks(refresh_from_date=args.refresh_from)
