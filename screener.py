@@ -1217,7 +1217,6 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
     lines.append("")
 
     # 2. Holdings Status Block (Telegram blockquote)
-    holdings_lines = [f"<b>보유종목 {len(holdings_status)}</b>"]
     if holdings_status:
         valid_returns = []
         for h in holdings_status:
@@ -1225,16 +1224,15 @@ def send_telegram_report(today_str, active_slot, real_buys, scale_in_buys, sell_
                 valid_returns.append(float(h.get("returnRate", 0.0)))
             except (TypeError, ValueError):
                 pass
-        avg_ret = sum(valid_returns) / len(valid_returns) if valid_returns else 0.0
         gain_cnt = sum(1 for r in valid_returns if r > 0)
         loss_cnt = sum(1 for r in valid_returns if r < 0)
         flat_cnt = len(valid_returns) - gain_cnt - loss_cnt
         count_summary = f"수익 {gain_cnt} · 손실 {loss_cnt}"
         if flat_cnt > 0:
             count_summary += f" · 보합 {flat_cnt}"
-        holdings_lines.append(f"평균 수익률 <b>{avg_ret:+.2f}%</b> ({count_summary})")
+        holdings_lines = [f"<b>보유종목 {len(holdings_status)}</b> ({count_summary})"]
     else:
-        holdings_lines.append("보유종목 없음")
+        holdings_lines = ["<b>보유종목 0</b>", "보유종목 없음"]
 
     lines.append("<blockquote>" + "\n".join(holdings_lines) + "</blockquote>")
 
