@@ -191,12 +191,15 @@ function doGet(e) {
     if (sheet && sheet.getLastRow() > 1) {
       const lastRow = sheet.getLastRow();
       const lastCol = sheet.getLastColumn();
+      const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || "").trim());
+      const activeColIdx = headers.indexOf("IsActive");
+      const targetActiveCol = activeColIdx >= 0 ? (activeColIdx + 1) : (lastCol >= 16 ? 16 : lastCol);
       const activeFlags = [];
       for (let i = 2; i <= lastRow; i++) {
         const rowId = parseInt(sheet.getRange(i, 1).getValue(), 10);
         activeFlags.push([rowId === slotId ? "적용중 (ACTIVE)" : ""]);
       }
-      sheet.getRange(2, lastCol, activeFlags.length, 1).setValues(activeFlags);
+      sheet.getRange(2, targetActiveCol, activeFlags.length, 1).setValues(activeFlags);
     }
 
     return ContentService.createTextOutput(JSON.stringify({ success: true, status: "success", activeSlotId: slotId }))
@@ -254,8 +257,8 @@ function doGet(e) {
           isActive: String(r[isActiveIdx] || '').includes('적용') || String(r[isActiveIdx] || '').includes('ACTIVE'),
           priorityIndicator: hasPriority ? (r[16] || '') : '',
           priorityOrder: hasPriority ? (r[17] || '') : '',
-          maxBuyCount: hasPriority && r[18] !== '' && r[18] !== null ? Number(r[18]) : null,
-          cutoffScore: numCols >= 20 && r[19] !== '' && r[19] !== null ? Number(r[19]) : null
+          maxBuyCount: hasPriority && r[18] !== '' && r[18] !== null && !isNaN(Number(r[18])) ? Number(r[18]) : null,
+          cutoffScore: numCols >= 20 && r[19] !== '' && r[19] !== null && !isNaN(Number(r[19])) ? Number(r[19]) : null
         };
       });
     }
@@ -331,12 +334,15 @@ function doPost(e) {
       if (sheet && sheet.getLastRow() > 1) {
         const lastRow = sheet.getLastRow();
         const lastCol = sheet.getLastColumn();
+        const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || "").trim());
+        const activeColIdx = headers.indexOf("IsActive");
+        const targetActiveCol = activeColIdx >= 0 ? (activeColIdx + 1) : (lastCol >= 16 ? 16 : lastCol);
         const activeFlags = [];
         for (let i = 2; i <= lastRow; i++) {
           const rowId = parseInt(sheet.getRange(i, 1).getValue(), 10);
           activeFlags.push([rowId === slotId ? "적용중 (ACTIVE)" : ""]);
         }
-        sheet.getRange(2, lastCol, activeFlags.length, 1).setValues(activeFlags);
+        sheet.getRange(2, targetActiveCol, activeFlags.length, 1).setValues(activeFlags);
       }
 
       return ContentService.createTextOutput(JSON.stringify({ success: true, status: "success", activeSlotId: slotId }))
