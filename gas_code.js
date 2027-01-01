@@ -50,8 +50,8 @@ function setupSheets() {
 
   // 8. Strategy Slots Sheet Header Enforce
   let slotsSheet = ss.getSheetByName("Strategy_Slots") || ss.insertSheet("Strategy_Slots");
-  slotsSheet.getRange("A1:T1").setValues([["SlotID", "Name", "Memo", "Market", "Period", "StartDate", "EndDate", "ScaleInDrop", "ScaleInMultiplier", "StopLoss", "TakeProfit", "TradeAmount", "BuyRules", "SellRules", "UpdatedAt", "IsActive", "PriorityIndicator", "PriorityOrder", "MaxBuyCount", "CutoffScore"]]);
-  slotsSheet.getRange("A1:T1").setFontWeight("bold").setBackground("#dbeafe");
+  slotsSheet.getRange("A1:U1").setValues([["SlotID", "Name", "Memo", "Market", "Period", "StartDate", "EndDate", "ScaleInDrop", "ScaleInMultiplier", "StopLoss", "TakeProfit", "TradeAmount", "BuyRules", "SellRules", "UpdatedAt", "IsActive", "PriorityIndicator", "PriorityOrder", "MaxBuyCount", "CutoffScore", "ScaleInCutoffScore"]]);
+  slotsSheet.getRange("A1:U1").setFontWeight("bold").setBackground("#dbeafe");
 }
 
 function doGet(e) {
@@ -258,7 +258,8 @@ function doGet(e) {
           priorityIndicator: hasPriority ? (r[16] || '') : '',
           priorityOrder: hasPriority ? (r[17] || '') : '',
           maxBuyCount: hasPriority && r[18] !== '' && r[18] !== null && !isNaN(Number(r[18])) ? Number(r[18]) : null,
-          cutoffScore: numCols >= 20 && r[19] !== '' && r[19] !== null && !isNaN(Number(r[19])) ? Number(r[19]) : null
+          cutoffScore: numCols >= 20 && r[19] !== '' && r[19] !== null && !isNaN(Number(r[19])) ? Number(r[19]) : null,
+          scaleInCutoffScore: numCols >= 21 && r[20] !== '' && r[20] !== null && !isNaN(Number(r[20])) ? Number(r[20]) : null
         };
       });
     }
@@ -368,9 +369,9 @@ function doPost(e) {
       }
       if (data.slots && Array.isArray(data.slots) && sheet) {
         if (sheet.getLastRow() > 1) {
-          sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.max(20, sheet.getLastColumn())).clearContent();
+          sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.max(21, sheet.getLastColumn())).clearContent();
         }
-        sheet.getRange("A1:T1").setValues([["SlotID", "Name", "Memo", "Market", "Period", "StartDate", "EndDate", "ScaleInDrop", "ScaleInMultiplier", "StopLoss", "TakeProfit", "TradeAmount", "BuyRules", "SellRules", "UpdatedAt", "IsActive", "PriorityIndicator", "PriorityOrder", "MaxBuyCount", "CutoffScore"]]);
+        sheet.getRange("A1:U1").setValues([["SlotID", "Name", "Memo", "Market", "Period", "StartDate", "EndDate", "ScaleInDrop", "ScaleInMultiplier", "StopLoss", "TakeProfit", "TradeAmount", "BuyRules", "SellRules", "UpdatedAt", "IsActive", "PriorityIndicator", "PriorityOrder", "MaxBuyCount", "CutoffScore", "ScaleInCutoffScore"]]);
         const rows = data.slots.map((s, idx) => {
           const currentId = s.id || (idx + 1);
           return [
@@ -393,10 +394,11 @@ function doPost(e) {
             s.priorityIndicator || "",
             s.priorityOrder || "",
             s.maxBuyCount !== null && s.maxBuyCount !== undefined ? s.maxBuyCount : "",
-            s.cutoffScore !== null && s.cutoffScore !== undefined ? s.cutoffScore : ""
+            s.cutoffScore !== null && s.cutoffScore !== undefined ? s.cutoffScore : "",
+            s.scaleInCutoffScore !== null && s.scaleInCutoffScore !== undefined ? s.scaleInCutoffScore : ""
           ];
         });
-        sheet.getRange(2, 1, rows.length, 20).setValues(rows);
+        sheet.getRange(2, 1, rows.length, 21).setValues(rows);
         PropertiesService.getScriptProperties().setProperty("STRATEGY_SLOTS_JSON", JSON.stringify(data.slots));
       }
       return ContentService.createTextOutput(JSON.stringify({ success: true, status: "success" }))

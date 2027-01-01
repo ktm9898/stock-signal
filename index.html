@@ -2323,8 +2323,10 @@
       endDate: "",
       scaleInDrop: null,
       scaleInMultiplier: null,
+      scaleInCutoffScore: null,
       priorityIndicator: "",
       priorityOrder: "",
+      cutoffScore: null,
       maxBuyCount: null,
       stopLoss: null,
       takeProfit: null,
@@ -2541,12 +2543,36 @@
         `;
       }).join('') || '<div style="font-size:0.85rem; color:#64748b;">조건 없음</div>';
 
-      const scaleInText = (slot.scaleInDrop !== undefined && slot.scaleInDrop !== null && slot.scaleInDrop !== '')
-        ? `-${slot.scaleInDrop}% (${slot.scaleInMultiplier || 1.0}배)`
-        : "없음";
+      const hasScaleIn = (slot.scaleInDrop !== undefined && slot.scaleInDrop !== null && slot.scaleInDrop !== '');
+      const scaleInHtml = hasScaleIn
+        ? `<div style="font-weight:700; font-size:0.80rem; color:#2563eb; white-space:nowrap;">-${slot.scaleInDrop}%</div><div style="font-size:0.68rem; font-weight:600; color:#3b82f6; margin-top:1px; white-space:nowrap;">${slot.scaleInMultiplier || 1.0}배</div>`
+        : `<div style="font-weight:700; font-size:0.80rem; color:#2563eb;">없음</div>`;
       const stopLossText = slot.stopLoss ? `-${slot.stopLoss}%` : "없음";
       const takeProfitText = slot.takeProfit ? `+${slot.takeProfit}%` : "없음";
       const cooldownText = slot.cooldownDays ? `${slot.cooldownDays}일` : "없음";
+      const priorityLabelMap = {
+        'ai_prob': 'AI 점수',
+        'ai_win_prob': 'AI 점수',
+        'adx': 'ADX',
+        'minus_di': '-DI',
+        'plus_di': '+DI',
+        'rsi': 'RSI',
+        'bb_pct': '볼린저 %b',
+        'b_band_pct': '볼린저 %b',
+        'macd': 'MACD',
+        'macd_osc': 'MACD 오실레이터',
+        'stoch_k': '스토캐스틱 %K',
+        'stoch_d': '스토캐스틱 %D',
+        'disparity20': '이격도',
+        'volume_ratio': '거래량비율',
+        'return_rate': '수익률'
+      };
+      const priorityShortText = slot.priorityIndicator
+        ? `${priorityLabelMap[slot.priorityIndicator.toLowerCase()] || slot.priorityIndicator} ${slot.priorityOrder === 'DESC' ? '큰 순' : '작은 순'}`
+        : '없음';
+      const scaleInCutoffText = (slot.scaleInCutoffScore !== undefined && slot.scaleInCutoffScore !== null && slot.scaleInCutoffScore !== '')
+        ? `${slot.scaleInCutoffScore}점`
+        : '없음';
 
       card.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
@@ -2566,47 +2592,29 @@
           ${sellGroupsHtml}
         </div>
 
-        <div style="border-top:1px solid #e2e8f0; padding-top:10px; display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; text-align:center;">
-          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:6px 4px;">
-            <div style="font-size:0.68rem; color:#64748b;">물타기</div>
-            <div style="font-weight:700; font-size:0.80rem; color:#2563eb;">${scaleInText}</div>
+        <div style="border-top:1px solid #e2e8f0; padding-top:10px; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; text-align:center;">
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:7px 4px; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+            <div style="font-size:0.68rem; color:#64748b; margin-bottom:2px;">물타기</div>
+            ${scaleInHtml}
           </div>
-          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:6px 4px;">
-            <div style="font-size:0.68rem; color:#64748b;">손절선</div>
-            <div style="font-weight:700; font-size:0.80rem; color:#dc2626;">${stopLossText}</div>
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:7px 4px; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+            <div style="font-size:0.68rem; color:#64748b; margin-bottom:2px;">손절선</div>
+            <div style="font-weight:700; font-size:0.80rem; color:#dc2626; white-space:nowrap;">${stopLossText}</div>
           </div>
-          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:6px 4px;">
-            <div style="font-size:0.68rem; color:#64748b;">익절선</div>
-            <div style="font-weight:700; font-size:0.80rem; color:#059669;">${takeProfitText}</div>
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:7px 4px; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+            <div style="font-size:0.68rem; color:#64748b; margin-bottom:2px;">익절선</div>
+            <div style="font-weight:700; font-size:0.80rem; color:#059669; white-space:nowrap;">${takeProfitText}</div>
           </div>
-          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:6px 4px;">
-            <div style="font-size:0.68rem; color:#64748b;">쿨다운</div>
-            <div style="font-weight:700; font-size:0.80rem; color:#0284c7;">${cooldownText}</div>
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:7px 4px; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+            <div style="font-size:0.68rem; color:#64748b; margin-bottom:2px;">쿨다운</div>
+            <div style="font-weight:700; font-size:0.80rem; color:#0284c7; white-space:nowrap;">${cooldownText}</div>
           </div>
         </div>
-         <div style="border-top:1px solid #e2e8f0; padding-top:10px; margin-top:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.75rem; color:#64748b;">
-          <div>우선순위: <span style="font-weight:700; color:#475569;">${slot.priorityIndicator ? (
-          {
-            'ai_prob': 'AI 점수',
-            'ai_win_prob': 'AI 점수',
-            'adx': 'ADX',
-            'minus_di': '-DI',
-            'plus_di': '+DI',
-            'rsi': 'RSI',
-            'bb_pct': '볼린저 %b',
-            'b_band_pct': '볼린저 %b',
-            'macd': 'MACD',
-            'macd_osc': 'MACD 오실레이터',
-            'stoch_k': '스토캐스틱 %K',
-            'stoch_d': '스토캐스틱 %D',
-            'disparity20': '이격도',
-            'volume_ratio': '거래량비율',
-            'return_rate': '수익률'
-          }[slot.priorityIndicator.toLowerCase()] || slot.priorityIndicator
-        ) + ' ' + (slot.priorityOrder === 'DESC' ? '큰 순서대로' : '작은 순서대로') : '없음'
-        }</span></div>
-          <div>AI 커트라인: <span style="font-weight:700; color:#475569;">${slot.cutoffScore ? slot.cutoffScore + '점' : '없음'}</span></div>
-          <div>최대 매수: <span style="font-weight:700; color:#475569;">${slot.maxBuyCount ? slot.maxBuyCount + '개' : '무제한'}</span></div>
+        <div style="border-top:1px solid #e2e8f0; padding-top:10px; margin-top:10px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px 10px; font-size:0.75rem; color:#64748b;">
+          <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">우선순위: <span style="font-weight:700; color:#475569;">${priorityShortText}</span></div>
+          <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">최대 매수: <span style="font-weight:700; color:#475569;">${slot.maxBuyCount ? slot.maxBuyCount + '개' : '무제한'}</span></div>
+          <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">매수 AI: <span style="font-weight:700; color:#475569;">${slot.cutoffScore ? slot.cutoffScore + '점' : '없음'}</span></div>
+          <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">물타기 AI: <span style="font-weight:700; color:#475569;">${scaleInCutoffText}</span></div>
         </div>
       `;
     }
