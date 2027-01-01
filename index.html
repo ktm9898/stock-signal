@@ -1549,7 +1549,11 @@
       gap: 3px;
       line-height: 1;
     }
+    .scalein-val-desktop { display: inline; }
+    .scalein-val-mobile { display: none; }
     @media (max-width: 640px) {
+      .scalein-val-desktop { display: none; }
+      .scalein-val-mobile { display: inline; font-size: 0.72rem; letter-spacing: -0.02em; }
       #stock-briefing-modal {
         align-items: flex-end;
         padding: 0;
@@ -2545,7 +2549,7 @@
 
       const hasScaleIn = (slot.scaleInDrop !== undefined && slot.scaleInDrop !== null && slot.scaleInDrop !== '');
       const scaleInHtml = hasScaleIn
-        ? `<div style="font-weight:700; font-size:0.80rem; color:#2563eb; white-space:nowrap;">-${slot.scaleInDrop}%</div><div style="font-size:0.68rem; font-weight:600; color:#3b82f6; margin-top:1px; white-space:nowrap;">${slot.scaleInMultiplier || 1.0}배</div>`
+        ? `<div style="font-weight:700; font-size:0.80rem; color:#2563eb; white-space:nowrap;"><span class="scalein-val-desktop">-${slot.scaleInDrop}% (${slot.scaleInMultiplier || 1.0}배)</span><span class="scalein-val-mobile">-${slot.scaleInDrop}%·${slot.scaleInMultiplier || 1.0}배</span></div>`
         : `<div style="font-weight:700; font-size:0.80rem; color:#2563eb;">없음</div>`;
       const stopLossText = slot.stopLoss ? `-${slot.stopLoss}%` : "없음";
       const takeProfitText = slot.takeProfit ? `+${slot.takeProfit}%` : "없음";
